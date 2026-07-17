@@ -1,0 +1,22 @@
+set relativenumber
+
+let mapleader = " "
+
+nnoremap <leader>rln :set relativenumber!<CR>
+nnoremap <leader>w :set wrap!<CR>
+
+vnoremap J :m '>+1<CR>gv=gv
+vnoremap K :m '<-2<CR>gv=gv
+
+nnoremap J mzJ`z
+nnoremap <C-d> <C-d>zz
+nnoremap <C-u> <C-u>zz
+nnoremap n nzzzv
+nnoremap N Nzzzv
+
+nnoremap <leader>y "+y
+vnoremap <leader>y "+y
+nnoremap <leader>Y "+Y
+
+nnoremap <leader>ss :w<CR>
+nnoremap <leader>sa :wa<CR>

@@ -300,7 +300,7 @@ plugins {
         is_enabled true
         print_to_log true
         reaction_seconds "0.3"
-        triggers "nvim|vim|v|nv|claude"
+        triggers "nvim|vim|v|nv|opencode"
     }
     compact-bar location="zellij:compact-bar"
     configuration location="zellij:configuration"
@@ -515,7 +515,7 @@ pane_frames false
 //   - detach (Default)
 //   - quit
 // 
-// on_force_close "quit"
+on_force_close "quit"
  
 // Configure the scroll back buffer size
 // This is the number of lines zellij stores for each pane in the scroll back
@@ -581,7 +581,7 @@ pane_frames false
 //   - true (default)
 //   - false
 // 
-// session_serialization false
+session_serialization false
  
 // Whether pane viewports are serialized along with the session, default is false
 // Options:

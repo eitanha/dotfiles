@@ -3,8 +3,8 @@
 # Path to your Oh My Zsh installation.
 
 
-# Only autostart Zellij when: interactive + real TTY + not already in zellij + not VS Code/Cursor
-if [[ $- == *i* ]] && [[ -t 0 && -t 1 ]] && [[ "$TERM_PROGRAM" != "vscode" ]] && [[ -z "$VSCODE_INJECTION" ]]; then
+# Only autostart Zellij when: interactive + real TTY + not already in zellij + not VS Code/Cursor/Zed
+if [[ $- == *i* ]] && [[ -t 0 && -t 1 ]] && [[ "$TERM_PROGRAM" != "vscode" ]] && [[ "$TERM_PROGRAM" != "zed" ]] && [[ -z "$VSCODE_INJECTION" ]]; then
     if [[ -z "$ZELLIJ" ]]; then
         zellij attach -c "main"
         exit
@@ -186,3 +186,17 @@ export PGHOST="localhost"
 export PGPORT="5432"
 export PGDATABASE="wonderful"
 export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
+
+# bun completions
+[ -s "/Users/eitanhanson/.bun/_bun" ] && source "/Users/eitanhanson/.bun/_bun"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
+
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
