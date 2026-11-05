@@ -6,7 +6,7 @@
 # Only autostart Zellij when: interactive + real TTY + not already in zellij + not VS Code/Cursor/Zed
 if [[ $- == *i* ]] && [[ -t 0 && -t 1 ]] && [[ "$TERM_PROGRAM" != "vscode" ]] && [[ "$TERM_PROGRAM" != "zed" ]] && [[ -z "$VSCODE_INJECTION" ]]; then
     if [[ -z "$ZELLIJ" ]]; then
-        zellij attach -c "main"
+        zellij
         exit
     fi
 fi
@@ -139,7 +139,7 @@ alias fuck="git reflog --pretty"
 alias wip='git add .; git commit -m "WIP"'
 alias finish='git add .; git commit -m $(git branch --show-current); git push'
 alias comments='git add .; git commit -m "fixed comments"; git push'
-alias vibe='claude --dangerously-skip-permissions'
+alias py='python'
 
 eval "$(starship init zsh)"
 
@@ -200,3 +200,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.cargo/bin:$PATH"
+
+# opencode
+export PATH=/home/blahberi/.opencode/bin:$PATH

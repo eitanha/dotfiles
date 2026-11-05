@@ -40,3 +40,4 @@ set recolor                     "true"
 set recolor-keephue             "true"                 # keep original color
 
 set selection-clipboard clipboard
+map o exec "/bin/bash -c 'PICKED=$(zenity --file-selection --file-filter=\"PDF | *.pdf\" --title=\"Open PDF\"); [ -n \"\$PICKED\" ] && dbus-send --print-reply --dest=$DBUS /org/pwmt/zathura org.pwmt.zathura.OpenDocument string:\"\$PICKED\" string:\"\" int32:0'"
