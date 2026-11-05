@@ -3,15 +3,15 @@
 # Path to your Oh My Zsh installation.
 
 
-# Only autostart Zellij when: interactive + real TTY + not already in zellij + not VS Code/Cursor/Zed
+# Only autostart herdr when: interactive + real TTY + not already in herdr + not VS Code/Cursor/Zed
 if [[ $- == *i* ]] && [[ -t 0 && -t 1 ]] && [[ "$TERM_PROGRAM" != "vscode" ]] && [[ "$TERM_PROGRAM" != "zed" ]] && [[ -z "$VSCODE_INJECTION" ]]; then
-    if [[ -z "$ZELLIJ" ]]; then
-        zellij
+    if [[ -z "$HERDR_ENV" ]] && [[ -x "$HOME/.local/bin/herdr" ]]; then
+        "$HOME/.local/bin/herdr"
         exit
     fi
 fi
 
-neofetch
+fastfetch
 
 export ZSH="$HOME/.oh-my-zsh"
 
@@ -193,7 +193,7 @@ export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
-export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+export JAVA_HOME="/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
 export PATH="$JAVA_HOME/bin:$PATH"
 
 export ANDROID_HOME="$HOME/Library/Android/sdk"
