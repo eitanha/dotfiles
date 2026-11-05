@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""pokefetch — a random pokemon above your system info, in a square.
+"""pokefetch — a random pokemon and your system info, in one square.
 
-The pokemon sprite is centered as a whole block (never torn apart), with
-its name centered below it — framing replicated from pokemonfetch
-(https://github.com/Urinx/pokemonfetch). Your gruvbox fastfetch theme
-(info.jsonc) is rendered underneath inside a square box with aligned
-borders and a full-width divider under the title.
+Everything lives inside the box: the title, a full-width divider, the
+pokemon sprite centered as a whole block (never torn apart) with its name
+centered below it — framing replicated from pokemonfetch
+(https://github.com/Urinx/pokemonfetch) — and then your gruvbox fastfetch
+theme (info.jsonc) as the data rows.
 
 Glyph widths are measured from the controlling terminal (/dev/tty) with
 cursor-position probes, so the box borders align no matter which font or
@@ -170,9 +170,10 @@ def main():
     chars.update((HZ, VT, TL, TR, BL, BR))
     MEASURED.update(probe_widths(sorted(chars)[:32]))
 
-    inner = max([width(l) for l in info_lines], default=0)
-    box_w = inner + 4 if info_lines else 0
-    total = max([W, box_w] + [width(l) for l in art])
+    # head = title + underline; data = the rest of the theme modules
+    head, data = info_lines[:2], info_lines[2:]
+    inner = max([width(l) for l in info_lines] + [width(l) for l in art], default=0)
+    box_w = inner + 4
 
     def boxed(line):
         stripped = CSI.sub("", line)
@@ -181,17 +182,19 @@ def main():
         pad = " " * (inner - width(line) + 1)
         return BORDER + VT + RESET + " " + line + pad + BORDER + VT + RESET
 
-    out = [""]
+    content = list(head)
     if art:  # uniform block padding: the sprite moves as one piece
-        pad_l = max(0, (total - max([width(l) for l in art])) // 2)
-        out += [" " * pad_l + l for l in art]
-    if name:
-        out += ["", " " * max(0, (total - len(name)) // 2) + name]
-    if info_lines:
-        out.append("")
-        out.append(center(BORDER + TL + HZ * (box_w - 2) + TR + RESET, total))
-        out += [center(boxed(l), total) for l in info_lines]
-        out.append(center(BORDER + BL + HZ * (box_w - 2) + BR + RESET, total))
+        pad_l = max(0, (inner - max([width(l) for l in art])) // 2)
+        content += [" " * pad_l + l for l in art]
+        if name:
+            content.append(" " * max(0, (inner - len(name)) // 2) + name)
+        content.append("")                            # air before the data
+    content += data
+
+    out = [""]
+    out.append(BORDER + TL + HZ * (box_w - 2) + TR + RESET)
+    out += [boxed(l) for l in content]
+    out.append(BORDER + BL + HZ * (box_w - 2) + BR + RESET)
     print("\n".join(out))
 
 
