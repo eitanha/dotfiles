@@ -1,0 +1,25 @@
+// The original gruvbox theme (ported from neofetch): themed module list
+// rendered inside the pokefetch box. Usable on its own too:
+//   fastfetch -c ~/.config/fastfetch/info.jsonc
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
+  "logo": null,
+  "display": {
+    "separator": ": ",
+    "brightColor": false,
+    "pipe": false,
+    "size": { "spaceBeforeUnit": "never" }
+  },
+  "modules": [
+    { "type": "title", "color": { "user": "light_cyan", "at": "default", "host": "light_cyan" } },
+    { "type": "separator", "string": "─" },
+    { "type": "os",       "key": " OS ",  "keyColor": "red" },
+    { "type": "kernel",   "key": " VER", "keyColor": "green" },
+    { "type": "uptime",   "key": "󰥔 UP ",  "keyColor": "yellow" },
+    { "type": "packages", "key": "󰏗 PKG", "keyColor": "blue" },
+    { "type": "cpu",      "key": " CPU", "keyColor": "magenta" },
+    { "type": "gpu",      "key": " GPU", "keyColor": "cyan" },
+    { "type": "memory",   "key": "󰍛 MEM",  "keyColor": "white", "format": "{used} / {total}" },
+    { "type": "colors",   "symbol": "circle", "paddingLeft": 0 }
+  ]
+}

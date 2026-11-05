@@ -1,0 +1,14 @@
+// Running `fastfetch` renders the pokefetch card: a random pokemon
+// (framed like https://github.com/Urinx/pokemonfetch) above your gruvbox
+// theme inside a square box. The card is composed by the pokefetch script;
+// the themed module list lives in info.jsonc.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
+  "logo": {
+    "type": "command-raw",
+    "source": "\"$HOME/.config/fastfetch/pokefetch\"",
+    "padding": { "top": 0, "left": 0, "right": 0, "bottom": 0 }
+  },
+  "display": { "pipe": false },
+  "modules": []
+}

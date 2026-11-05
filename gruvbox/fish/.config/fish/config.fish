@@ -1,5 +1,5 @@
 function fish_greeting
-       neofetch
+       fastfetch
 end
 
 if status is-interactive

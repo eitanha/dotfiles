@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""pokefetch — a random pokemon and your system info, in one square.
+
+Everything lives inside the box: the title, a full-width divider, the
+pokemon sprite centered as a whole block (never torn apart) with its name
+centered below it — framing replicated from pokemonfetch
+(https://github.com/Urinx/pokemonfetch) — and then your gruvbox fastfetch
+theme (info.jsonc) as the data rows.
+
+Glyph widths are measured from the controlling terminal (/dev/tty) with
+cursor-position probes, so the box borders align no matter which font or
+Nerd Fonts version renders the icons. Running `fastfetch` renders this
+card too: config.jsonc uses this script as its command-raw logo.
+
+Set POKEMON=<name> to pin a favorite (e.g. POKEMON="pikachu --shiny").
+Sprites: pokeget (https://github.com/talwat/pokeget-rs, pokesprite).
+"""
+
+import os
+import re
+import shlex
+import subprocess
+import unicodedata
+
+POKEGET = os.environ.get("POKEGET", os.path.expanduser("~/.cargo/bin/pokeget"))
+FASTFETCH = os.environ.get("FASTFETCH", "fastfetch")
+POKEMON = os.environ.get("POKEMON", "random")
+HERE = os.path.dirname(os.path.realpath(__file__))
+INFO_CONFIG = os.path.join(HERE, "info.jsonc")
+
+W = 40  # minimum width the pokemon block is centered within
+
+CSI = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")       # any CSI sequence
+PRIVATE = re.compile(r"\x1b\[\?[0-9;]*[a-zA-Z]")  # cursor/linewrap toggles
+PIXEL = re.compile("[\u2580\u2584]")               # sprite half-blocks
+
+HZ, VT = "\u2500", "\u2502"      # ─ │
+TL, TR = "\u250c", "\u2510"      # ┌ ┐
+BL, BR = "\u2514", "\u2518"      # └ ┘
+
+BORDER = "\x1b[38;5;245m"  # subtle border color (gruvbox gray245)
+RESET = "\x1b[0m"
+
+MEASURED = {}  # char -> rendered width, filled by probe_widths()
+
+
+def run(cmd, merge_stderr=False):
+    # pokeget prints the pokemon's name on stderr, so merge it in there
+    try:
+        return subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT if merge_stderr else subprocess.DEVNULL,
+            text=True,
+        ).stdout
+    except FileNotFoundError:
+        return ""
+
+
+def _read_dsr(fd, timeout=0.12):
+    """Read one cursor-position report: ESC[<row>;<col>R."""
+    import select
+    buf = b""
+    while b"R" not in buf:
+        r, _, _ = select.select([fd], [], [], timeout)
+        if not r:
+            return None
+        buf += os.read(fd, 64)
+    m = re.search(rb"\x1b\[(\d+);(\d+)R", buf)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def probe_widths(chars):
+    """Measure how the terminal actually renders each glyph.
+
+    Opens the controlling terminal (/dev/tty), prints each glyph and
+    queries the cursor position before/after -- the column delta is the
+    rendered width. This works even when stdout is a pipe (e.g. when
+    fastfetch runs this script as its logo). Returns {} when there is no
+    controlling terminal or it does not answer, so callers can fall back
+    to a heuristic.
+    """
+    try:
+        fd = os.open("/dev/tty", os.O_RDWR)
+    except OSError:
+        return {}
+    import termios
+    import tty
+    try:
+        old_attrs = termios.tcgetattr(fd)
+    except Exception:
+        os.close(fd)
+        return {}
+    measured = {}
+    printed = False
+    try:
+        tty.setraw(fd)
+
+        def w(s):
+            os.write(fd, s.encode())
+
+        w("\x1b7")  # save cursor
+        w("\r")     # move to column 0
+        for ch in chars:
+            w("\x1b[6n")
+            p1 = _read_dsr(fd)
+            if p1 is None:
+                break  # terminal does not answer DSR; stop probing
+            w(ch)
+            printed = True
+            w("\x1b[6n")
+            p2 = _read_dsr(fd)
+            if p2 is None:
+                break
+            w("\r\x1b[2K")  # erase the probe glyph
+            if p2[0] == p1[0]:  # same row -> it did not wrap
+                measured[ch] = max(1, p2[1] - p1[1])
+    except Exception:
+        pass
+    finally:
+        try:
+            if printed:
+                os.write(fd, b"\r\x1b[2K")
+            os.write(fd, b"\x1b8")  # restore cursor
+            termios.tcsetattr(fd, termios.TCSADRAIN, old_attrs)
+        except Exception:
+            pass
+        os.close(fd)
+    return measured
+
+
+def cell_width(ch):
+    if ch in MEASURED:
+        return MEASURED[ch]
+    # heuristic fallback: Nerd Fonts v3 renders the Material Design
+    # icon range double-width; CJK wide chars are 2 cells
+    if 0xF0001 <= ord(ch) <= 0xF1AF0:
+        return 2
+    return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+
+
+def width(line):
+    return sum(cell_width(c) for c in CSI.sub("", line))
+
+
+def center(line, total):
+    return " " * max(0, (total - width(line)) // 2) + line
+
+
+def main():
+    sprite = run([POKEGET] + shlex.split(POKEMON), merge_stderr=True)
+    info = run([FASTFETCH, "-c", INFO_CONFIG])
+
+    sprite_lines = ([PRIVATE.sub("", l).rstrip() for l in sprite.splitlines()]
+                    if sprite.strip() else [])
+    info_lines = ([PRIVATE.sub("", l) for l in info.splitlines()
+                   if CSI.sub("", l).strip()] if info.strip() else [])
+    if not sprite_lines and not info_lines:
+        return
+
+    # pokeget prints the name first; sprites are made of half-blocks
+    first = sprite_lines[0] if sprite_lines else ""
+    if sprite_lines and PIXEL.search(CSI.sub("", first)):
+        name, art = "", [l for l in sprite_lines if CSI.sub("", l).strip()]
+    else:
+        name, art = first, [l for l in sprite_lines[1:] if CSI.sub("", l).strip()]
+
+    # measure how the current terminal renders every distinct non-ascii glyph
+    chars = {c for line in art + info_lines for c in line if ord(c) > 127}
+    chars.update((HZ, VT, TL, TR, BL, BR))
+    MEASURED.update(probe_widths(sorted(chars)[:32]))
+
+    # head = title + underline; data = the rest of the theme modules
+    head, data = info_lines[:2], info_lines[2:]
+    inner = max([width(l) for l in info_lines] + [width(l) for l in art], default=0)
+    box_w = inner + 4
+
+    def boxed(line):
+        stripped = CSI.sub("", line)
+        if stripped and set(stripped) == {HZ}:        # divider row -> full width
+            line = BORDER + HZ * inner + RESET
+        pad = " " * (inner - width(line) + 1)
+        return BORDER + VT + RESET + " " + line + pad + BORDER + VT + RESET
+
+    content = list(head)
+    if art:  # uniform block padding: the sprite moves as one piece
+        pad_l = max(0, (inner - max([width(l) for l in art])) // 2)
+        content += [" " * pad_l + l for l in art]
+        if name:
+            content.append(" " * max(0, (inner - len(name)) // 2) + name)
+        content.append("")                            # air before the data
+    content += data
+
+    out = [""]
+    out.append(BORDER + TL + HZ * (box_w - 2) + TR + RESET)
+    out += [boxed(l) for l in content]
+    out.append(BORDER + BL + HZ * (box_w - 2) + BR + RESET)
+    print("\n".join(out))
+
+
+if __name__ == "__main__":
+    main()

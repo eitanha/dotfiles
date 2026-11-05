@@ -3,6 +3,7 @@ vim.o.tabstop = 4
 vim.o.expandtab  =  true
 
 vim.o.wrap = false
+vim.o.linebreak = true
 vim.o.number = true
 vim.o.relativenumber = true
 
@@ -19,9 +20,10 @@ vim.keymap.set("n", "<leader>rln", ":set relativenumber!<CR>",
     { noremap = true, silent = true }
 )
 
-vim.keymap.set("n", "<leader>w", ":set wrap!<CR>",
-    { noremap = true, silent = true }
-)
+vim.keymap.set("n", "<leader>w", function()
+    vim.wo.wrap = not vim.wo.wrap
+    vim.wo.linebreak = vim.wo.wrap
+end, { noremap = true, silent = true })
 
 vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv", { silent = true })
 vim.keymap.set("v", "K", ":m '<-2<CR>gv=gv", { silent = true })
@@ -39,8 +41,5 @@ vim.keymap.set("n", "<leader>Y", "\"+Y")
 vim.keymap.set("n", "<leader>ss", ":w<CR>")
 vim.keymap.set("n", "<leader>sa", ":wa<CR>")
 
--- Zellij integration: unlock Zellij when exiting Neovim
-vim.api.nvim_create_autocmd("VimLeave", {
-    pattern = "*",
-    command = "silent !zellij action switch-mode normal"
-})
+-- herdr integration: ctrl+w h/j/k/l flows between nvim windows and herdr panes
+require("herdr-nav").setup()
