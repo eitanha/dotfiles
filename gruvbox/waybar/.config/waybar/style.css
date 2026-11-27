@@ -1,81 +1,94 @@
+/* ─────────────────────────────────────────────────────────────
+   Gruvbox waybar — foundation styles (no widgets yet)
+   ───────────────────────────────────────────────────────────── */
+
 * {
-	font-size: 20px;
-	font-family: MesloLGM Nerd Font;
+    /* Ready for when widgets arrive */
+    font-family: "MesloLGS Nerd Font Mono";
+    font-size: 20px;
+    min-height: 0;
 }
 
 window#waybar {
-	background: #3c3836;
-	color: #ebdbb2;
+    /* gruvbox bg1 — the gray-scale step right above bg0:
+       1d2021 (bg0_h) < 282828 (bg0) < 3c3836 (bg1) < 504945 (bg2) < 665c54 (bg3) */
+    background-color: #3c3836;
+
+    /* gruvbox fg — default text color for future widgets */
+    color: #ebdbb2;
+
+    border: none;
 }
 
-#custom-right-arrow-dark,
-#custom-left-arrow-dark {
-	color: #282828;
-}
-#custom-right-arrow-light,
-#custom-left-arrow-light {
-	color: #3c3836;
-	background: #282828;
-}
-
-#workspaces,
-#clock.1,
-#clock.2,
-#clock.3,
-#pulseaudio,
-#memory,
-#cpu,
-#temperature,
-#battery,
-#disk,
-#tray {
-	background: #282828;
-}
+/* ── workspaces (hyprland/workspaces) ─────────────────────── */
 
 #workspaces button {
-	padding: 0 2px;
-	color: #ebdbb2;
+    /* unoccupied workspace: gruvbox gray, like the old
+       polybar label-empty */
+    color: #928374;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0 12px;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
+
 #workspaces button.active {
-	color: #458588;
+    /* focused workspace: gruvbox green, matching the old polybar
+       label-active (bg #98971a / fg #ebdbb2) */
+    color: #ebdbb2;
+    background-color: #98971a;
 }
+
+#workspaces button.urgent {
+    color: #ebdbb2;
+    background-color: #cc241d;
+}
+
+/* real GTK buttons — native :hover works on these. The module's own
+   .workspace-hover class is deliberately NOT used: in 0.16.0 its
+   tracking can leave the class stuck on after the pointer leaves. */
 #workspaces button:hover {
-	box-shadow: inherit;
-	text-shadow: inherit;
-}
-#workspaces button:hover {
-	background: #282828;
-	border: #282828;
-	padding: 0 3px;
+    background-color: #665c54;
 }
 
-#pulseaudio {
-	color: #458588;
-}
-#memory {
-	color: #689d6a;
-}
-#cpu {
-	color: #b16286;
+/* ── power button (custom/power) ──────────────────────────── */
+
+#custom-power {
+    color: #ebdbb2;
+    padding: 0 14px;
 }
 
-#temperature {
-    color: #d79921;
+/* waybar 0.16.0 regression (#5459): the hover state (GTK PRELIGHT)
+   lands on an unnamed box wrapping the module label, never on the
+   label itself, so "#custom-power:hover" alone never matches.
+   Documented workaround: style the label through its hovered parent.
+   The second selector is for post-fix builds (upstream commit
+   9bce3a3) where the label itself hovers again — kept so this file
+   needs no changes after a waybar update. */
+box:hover > #custom-power,
+#custom-power:hover {
+    background-color: #665c54;
+    color: #b8bb26;
 }
 
-#battery {
-	color: #98971a;
+/* popup menu opened from the power button */
+menu {
+    background-color: #282828;
+    border: 1px solid #504945;
 }
 
-#disk {
-	color: #458588;
+menuitem {
+    color: #ebdbb2;
+    padding: 6px 24px;
 }
 
-#clock,
-#pulseaudio,
-#memory,
-#cpu,
-#battery,
-#disk {
-	padding: 0 10px;
+menuitem:hover {
+    background-color: #98971a;
+    color: #ebdbb2;
+}
+
+separator {
+    background-color: #504945;
+    min-height: 1px;
 }
