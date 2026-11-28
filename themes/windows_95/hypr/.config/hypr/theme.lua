@@ -14,6 +14,10 @@ hl.on("hyprland.start", function ()
     -- workspace it was started on; apps the Start menu launches inherit it,
     -- so without the unset the first one opened lands on workspace 1.
     hl.exec_cmd("env -u HL_INITIAL_WORKSPACE_TOKEN quickshell")
+    -- rebuild the title bars if Hyprland was updated (a no-op otherwise);
+    -- it reloads the config once there's a build to load
+    hl.exec_cmd("mkdir -p ~/.local/state/dotfiles && ~/.local/bin/theme update"
+        .. " > ~/.local/state/dotfiles/theme-update.log 2>&1")
 end)
 
 -- launcher: the taskbar's Start menu (common hyprland.lua leaves it to the theme)
@@ -63,13 +67,32 @@ hl.config({
 ---- TITLE BARS ---
 -------------------
 
--- hyprbars, patched for Win95 caption buttons and built by theme.py, which
--- writes the build's path to this file. Declared here, so Hyprland unloads
--- it by itself once another theme's theme.lua replaces this one.
+-- hyprbars, patched for Win95 caption buttons and built by theme.py
+-- (_hyprbars/hyprbars.py), which writes the build's path to this file and,
+-- on its second line, the Hyprland commit it was built for. Declared here,
+-- so Hyprland unloads it by itself once another theme's theme.lua replaces
+-- this one.
+local function installed_hyprland()
+    local header = io.open("/usr/include/hyprland/src/version.h")
+    if not header then
+        return nil
+    end
+    local commit = header:read("a"):match('GIT_COMMIT_HASH%s+"(%x+)"')
+    header:close()
+    return commit
+end
+
 local current = io.open(os.getenv("HOME") .. "/.local/share/dotfiles/hyprbars/current")
 if current then
-    hl.plugin.load(current:read("l"))
+    local so, built_for = current:read("l"), current:read("l")
     current:close()
+    -- Hyprland was updated since the build: it would refuse it with an error,
+    -- so don't load it (flat borders) until `theme update` (at login) has
+    -- rebuilt it and reloaded
+    local installed = installed_hyprland()
+    if so and not (built_for and installed and built_for ~= installed) then
+        hl.plugin.load(so)
+    end
 end
 
 -- The plugin reloads the config once it's loaded: these apply on that pass.

@@ -217,6 +217,10 @@ class BaseTheme(ABC):
     @abstractmethod
     def uninstall(self) -> None: ...
 
+    def update(self) -> None:
+        """Bring the installed theme up to date with the system (`theme update`,
+        e.g. rebuild a plugin for an updated Hyprland). Nothing by default."""
+
 
 class StowTheme(BaseTheme):
     """BaseTheme implemented with stow: every subdirectory of the theme dir is a
