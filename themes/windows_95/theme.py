@@ -7,9 +7,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from dotfiles import HOME, STATE, StowTheme, have, in_hyprland, kill, run, spawn
+from dotfiles import (HOME, STATE, StowTheme, have, in_hyprland, kill, remove_wallpaper, run,
+                      set_wallpaper, spawn)
 
-WALLPAPER = HOME / ".local/share/wallpapers/windows_95.png"
+WALLPAPER = Path(__file__).parent / "windows_95.png"
 CURSOR_SIZE = "24"
 
 # gsettings (org.gnome.desktop.interface) this theme sets. The values they
@@ -149,10 +150,9 @@ class Theme(StowTheme):
 
         # always restart: a running quickshell may be another theme's bar
         kill("quickshell")
-        spawn("quickshell")
-        if have("waypaper"):
-            # also saved as waypaper's pick, so `waypaper --restore` keeps it at login
-            spawn(f"waypaper --wallpaper {WALLPAPER}")
+        # without Hyprland's workspace token (see theme.lua's autostart)
+        spawn("env -u HL_INITIAL_WORKSPACE_TOKEN quickshell")
+        set_wallpaper(WALLPAPER)
 
     def uninstall(self):
         # (hyprbars unloads itself: the next theme's theme.lua doesn't load it)
@@ -165,4 +165,5 @@ class Theme(StowTheme):
                     gsettings("set", key, value)
             set_cursor(saved.get("cursor-theme", "").strip("'") or "default")
             SAVED.unlink()
+        remove_wallpaper(WALLPAPER)
         super().uninstall()

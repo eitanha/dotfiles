@@ -13,6 +13,7 @@ from __future__ import annotations
 import configparser
 import json
 import os
+import shlex
 import shutil
 import subprocess
 from abc import ABC, abstractmethod
@@ -22,6 +23,7 @@ REPO = Path(__file__).resolve().parent.parent
 COMMON = REPO / "common"
 THEMES = REPO / "themes"
 HOME = Path.home()
+WALLPAPERS = HOME / "Pictures/Wallpapers"  # waypaper's folder
 STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "dotfiles" / "theme"
 HERDR_BASE = COMMON / "herdr/.config/herdr/base.toml"
 HERDR_CONFIG = HOME / ".config/herdr/config.toml"
@@ -88,6 +90,34 @@ def spawn(cmd: str) -> None:
             return
     subprocess.Popen(cmd, shell=True, start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# --- wallpaper ---------------------------------------------------------------
+
+def set_wallpaper(image: Path) -> None:
+    """Link a theme's wallpaper into WALLPAPERS and make it waypaper's pick.
+
+    waypaper shows it now and saves it, so `waypaper --restore` re-applies it
+    at login. A real file already there under that name is left alone (and
+    is what gets shown).
+    """
+    link = WALLPAPERS / image.name
+    WALLPAPERS.mkdir(parents=True, exist_ok=True)
+    if link.is_symlink():
+        link.unlink()
+    if link.exists():
+        print(f"theme: {link} is not a link, leaving it as it is")
+    else:
+        link.symlink_to(image)
+    if have("waypaper"):
+        spawn(f"waypaper --wallpaper {shlex.quote(str(link))}")
+
+
+def remove_wallpaper(image: Path) -> None:
+    """Remove the link set_wallpaper() made."""
+    link = WALLPAPERS / image.name
+    if link.is_symlink() and link.readlink() == image:
+        link.unlink()
 
 
 # --- stow --------------------------------------------------------------------

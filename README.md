@@ -7,6 +7,7 @@ rice (bar, launcher, lock screen, GTK, decorations, wallpaper), not a palette.
 common/            stow packages used by every theme (nvim, zsh, herdr, hypr/kitty behavior, bin/theme, ...)
 themes/<name>/     one theme
   theme.py         its installer: class Theme with install() / uninstall()
+  <wallpaper>      its default wallpaper, linked into ~/Pictures/Wallpapers (set_wallpaper)
   <app>/           stow packages owned by the theme (quickshell, wofi, gtk, kitty look, hypr look, ...)
 lib/dotfiles.py    helpers for theme.py files (StowTheme base class, stow, spawn, kill, reloads)
 legacy/            old X11 setup (i3, polybar, picom), not stowed

@@ -9,7 +9,11 @@
 -- theme-specific autostart (on login only; `theme set` starts/stops
 -- these itself from theme.py when switching live)
 hl.on("hyprland.start", function ()
-    hl.exec_cmd("quickshell") -- the windows_95 taskbar
+    -- the windows_95 taskbar. Hyprland tags what it execs with
+    -- HL_INITIAL_WORKSPACE_TOKEN, sending that process's first window to the
+    -- workspace it was started on; apps the Start menu launches inherit it,
+    -- so without the unset the first one opened lands on workspace 1.
+    hl.exec_cmd("env -u HL_INITIAL_WORKSPACE_TOKEN quickshell")
 end)
 
 -- launcher: the taskbar's Start menu (common hyprland.lua leaves it to the theme)
