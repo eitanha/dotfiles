@@ -1,0 +1,21 @@
+#!/bin/sh
+# Copy the bundled Neovim data (lazy.nvim plugins, tree-sitter parsers,
+# Mason LSP servers) into your Neovim data dir, so nvim works with no network.
+# Existing files are kept. Run with --force to overwrite them (e.g. after the
+# package was updated).
+set -eu
+SRC=/usr/share/dotfiles-nvim-bundle/nvim
+DEST="${XDG_DATA_HOME:-$HOME/.local/share}/nvim"
+mode="--update=none"
+[ "${1:-}" = "--force" ] && mode=""
+mkdir -p "$DEST"
+cp -a $mode "$SRC/." "$DEST/"
+# Mason wrapper scripts hard-code the data dir they were installed into.
+# The bundle records it in .prefix
+if [ -f "$SRC/.prefix" ]; then
+    prefix=$(cat "$SRC/.prefix")
+    grep -rlIF "$prefix" "$DEST/mason" 2>/dev/null | while read -r f; do
+        sed -i "s|$prefix|$DEST|g" "$f"
+    done
+fi
+echo "nvim data installed into $DEST"

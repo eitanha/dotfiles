@@ -202,8 +202,8 @@ def write_herdr_config(theme_dir: Path | None) -> None:
 # SDDM is system-wide, so this is the one step that needs root (sudo). A
 # theme's _sddm/ is an SDDM theme (metadata.desktop, Main.qml, ...), copied
 # to SDDM_DEST and made the greeter. It can be laid over a base theme
-# installed on the system (install_sddm's `base`): gruvbox ships only its
-# config and background on top of sddm-astronaut-theme. Symlinks in _sddm/
+# installed on the system (install_sddm's `base`, e.g. shipping only a
+# config for sddm-astronaut-theme). Symlinks in _sddm/
 # are copied as the files they point to, so it can reuse the theme's
 # wallpaper, fonts and icons.
 SDDM_THEMES = Path("/usr/share/sddm/themes")

@@ -83,13 +83,15 @@ and made the greeter (`/etc/sddm.conf.d/dotfiles.conf`, plus any `Current=` / `I
 astronaut setup.sh's `virtualkbd.conf` is removed).
 Symlinks in it are copied as the files they point to, which lets it reuse the theme's wallpaper, fonts and icons.
 
-- **gruvbox**: only a config (`theme.conf`) and its background, laid over
-  [sddm-astronaut-theme](https://github.com/Keyitdev/sddm-astronaut-theme)
-  (`sddm_base` in `theme.py`), which must be installed in `/usr/share/sddm/themes/sddm-astronaut-theme`.
-  Its on-screen keyboard toggle needs `sddm_virtual_keyboard = True`. A theme whose QML doesn't place
-  the keyboard leaves it off; otherwise Qt pops it up as a floating window.
+- **gruvbox**: its own QML, a gruvbox-light poster: a big Electroharmonix clock and the
+  login form on the left, the wallpaper's hat-man sun (`emblem.png`) in a perspective frame on the right.
 - **windows_95**: its own QML, the "Welcome to Windows" logon dialog.
 
-Test one without logging out: `cp -rL themes/<name>/_sddm /tmp/t` (gruvbox: over a copy
-of the astronaut theme), then `sddm-greeter-qt6 --test-mode --theme /tmp/t`.
+A theme can instead ship only a config laid over a theme installed on the system
+(`sddm_base` in `theme.py`, e.g. [sddm-astronaut-theme](https://github.com/Keyitdev/sddm-astronaut-theme));
+`sddm_virtual_keyboard = True` turns on Qt's on-screen keyboard for one whose QML places it
+(otherwise Qt pops it up as a floating window).
+
+Test one without logging out: `cp -rL themes/<name>/_sddm /tmp/t`,
+then `sddm-greeter-qt6 --test-mode --theme /tmp/t`.
 A theme without `_sddm/` leaves the login screen as it was.

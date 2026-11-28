@@ -1,14 +1,9 @@
 [SddmGreeterTheme]
 Name=dotfiles (gruvbox)
-Description=sddm-astronaut-theme with the gruvbox dotfiles theme config
-Author=keyitdev
-Website=https://github.com/Keyitdev/sddm-astronaut-theme
-License=GPL-3.0-or-later
+Description=A gruvbox-light poster: big clock and login form, the hat-man sun in a perspective frame
 Type=sddm-theme
-Version=1.4
-ConfigFile=theme.conf
+Version=2.0
 MainScript=Main.qml
-TranslationsDirectory=translations
 Theme-Id=dotfiles
 Theme-API=2.0
 QtVersion=6

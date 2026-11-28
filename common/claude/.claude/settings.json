@@ -4,5 +4,10 @@
     "command": "~/.claude/statusline.sh"
   },
   "theme": "dark-ansi",
-  "remoteControlAtStartup": true
+  "remoteControlAtStartup": true,
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
+  }
 }

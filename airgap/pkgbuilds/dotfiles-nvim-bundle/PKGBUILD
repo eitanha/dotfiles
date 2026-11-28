@@ -1,0 +1,23 @@
+# Offline Neovim data for the dotfiles: lazy.nvim plugins (lazy-lock.json's
+# commits), nvim-treesitter parsers + queries and Mason LSP servers. Installed
+# system-wide to /usr/share/dotfiles-nvim-bundle. Each user then runs
+# `dotfiles-nvim-bundle-install` to copy it into ~/.local/share/nvim.
+#
+# Template: airgap/build.py generates nvim-data.tar.gz, and sets pkgver,
+# pkgrel and the checksums.
+pkgname=dotfiles-nvim-bundle
+pkgver=0
+pkgrel=1
+pkgdesc="Offline lazy.nvim plugins, tree-sitter parsers and Mason LSP servers for the dotfiles' nvim config"
+arch=('x86_64')
+license=('custom')
+depends=('neovim' 'git')
+options=('!strip' '!debug')
+source=("nvim-data.tar.gz" "dotfiles-nvim-bundle-install")
+sha256sums=('SKIP' 'SKIP')
+
+package() {
+  install -d "$pkgdir/usr/share/dotfiles-nvim-bundle"
+  cp -a "$srcdir/nvim" "$pkgdir/usr/share/dotfiles-nvim-bundle/"
+  install -Dm755 dotfiles-nvim-bundle-install "$pkgdir/usr/bin/dotfiles-nvim-bundle-install"
+}
