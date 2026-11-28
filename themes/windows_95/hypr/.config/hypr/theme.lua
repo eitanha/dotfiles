@@ -13,7 +13,7 @@ hl.on("hyprland.start", function ()
 end)
 
 -- launcher: the taskbar's Start menu (common hyprland.lua leaves it to the theme)
-hl.bind("SUPER + R", hl.dsp.exec_cmd("qs ipc call startmenu toggle"))
+hl.bind("SUPER + space", hl.dsp.exec_cmd("qs ipc call startmenu toggle"))
 
 hl.env("XCURSOR_THEME", "Chicago95")
 hl.env("HYPRCURSOR_THEME", "Chicago95")

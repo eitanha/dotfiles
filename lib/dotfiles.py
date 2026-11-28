@@ -11,6 +11,7 @@ super().uninstall(). A theme that doesn't fit stow subclasses BaseTheme directly
 from __future__ import annotations
 
 import configparser
+import json
 import os
 import shutil
 import subprocess
@@ -44,8 +45,35 @@ def kill(name: str, signal: str = "TERM") -> None:
     subprocess.run(["pkill", f"-{signal}", "-x", name], capture_output=True)
 
 
+def hyprland_instance() -> str | None:
+    """The running Hyprland's instance signature, or None.
+
+    HYPRLAND_INSTANCE_SIGNATURE can't be trusted: a shell that outlives a
+    Hyprland session (herdr's server, tmux) keeps the dead one's, and hyprctl
+    then talks to a socket nobody listens on. So ask hyprctl which instances
+    are running: the inherited one if it's among them, else the newest.
+    """
+    if not have("hyprctl"):
+        return None
+    out = subprocess.run(["hyprctl", "instances", "-j"], capture_output=True, text=True).stdout
+    try:
+        instances = json.loads(out)
+    except json.JSONDecodeError:
+        return None
+    live = [i["instance"] for i in sorted(instances, key=lambda i: i.get("time", 0), reverse=True)]
+    if not live:
+        return None
+    inherited = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    return inherited if inherited in live else live[0]
+
+
 def in_hyprland() -> bool:
-    return bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")) and have("hyprctl")
+    """True if Hyprland is running. Points HYPRLAND_INSTANCE_SIGNATURE at it,
+    so every hyprctl (and anything else) started after this reaches it."""
+    instance = hyprland_instance()
+    if instance:
+        os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = instance
+    return instance is not None
 
 
 def spawn(cmd: str) -> None:
@@ -95,7 +123,9 @@ def unfold_shared(packages: list[str]) -> None:
 def reload_desktop() -> None:
     """Make running apps re-read their (just swapped) configs."""
     if in_hyprland():
-        subprocess.run(["hyprctl", "reload"], capture_output=True)
+        reload = subprocess.run(["hyprctl", "reload"], capture_output=True, text=True)
+        if reload.returncode != 0 or reload.stdout.strip() != "ok":
+            print(f"theme: hyprctl reload failed: {(reload.stdout + reload.stderr).strip()}")
     kill("kitty", "USR1")    # kitty: reload config
     kill("ghostty", "USR2")  # ghostty: reload config
     apply_gtk_theme()

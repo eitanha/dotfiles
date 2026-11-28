@@ -1,3 +1,35 @@
+diff --git a/hyprbars/CMakeLists.txt b/hyprbars/CMakeLists.txt
+index b99f683..59619c2 100644
+--- a/hyprbars/CMakeLists.txt
++++ b/hyprbars/CMakeLists.txt
+@@ -11,6 +11,14 @@ file(GLOB_RECURSE SRC "*.cpp")
+ 
+ add_library(hyprbars SHARED ${SRC})
+ 
++# As the Makefile does: without it, GCC marks inline/static globals
++# STB_GNU_UNIQUE, which makes the .so impossible to dlclose. Hyprland then
++# "unloads" the plugin while its code and event listeners stay live, and the
++# next reload calls into freed state.
++if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
++    target_compile_options(hyprbars PRIVATE -fno-gnu-unique)
++endif()
++
+ find_package(PkgConfig REQUIRED)
+ pkg_check_modules(deps REQUIRED IMPORTED_TARGET
+     hyprland
+diff --git a/hyprbars/Makefile b/hyprbars/Makefile
+index 59c7a93..fd7f754 100644
+--- a/hyprbars/Makefile
++++ b/hyprbars/Makefile
+@@ -10,7 +10,7 @@ CXXFLAGS += -shared -fPIC -std=c++2b -Wno-c++11-narrowing
+ INCLUDES = `pkg-config --cflags pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon`
+ LIBS =
+ 
+-SRC = main.cpp barDeco.cpp BarPassElement.cpp
++SRC = main.cpp barDeco.cpp BarPassElement.cpp win95Frame.cpp
+ TARGET = hyprbars.so
+ 
+ all: $(TARGET)
 diff --git a/hyprbars/barDeco.cpp b/hyprbars/barDeco.cpp
 index 218b809..7f7390f 100644
 --- a/hyprbars/barDeco.cpp

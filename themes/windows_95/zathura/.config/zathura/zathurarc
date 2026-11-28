@@ -1,5 +1,5 @@
 # windows_95: a gray document window with a navy title-style statusbar
-set font                        "W95FA 18"
+set font                        "Liberation Sans 16"
 
 set notification-error-bg       "#c0c0c0"
 set notification-error-fg       "#800000"

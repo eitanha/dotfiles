@@ -17,7 +17,10 @@ CURSOR_SIZE = "24"
 GSETTINGS = {
     "icon-theme": "Chicago95",
     "cursor-theme": "Chicago95",
-    "font-name": "W95FA 11",
+    # W95FA is the taskbar's pixel font; it only covers basic Latin (no `,
+    # no Cyrillic, ...) and is only crisp at its native size, so apps get
+    # Liberation Sans: Arial's metrics, the face Win95 itself shipped
+    "font-name": "Liberation Sans 10",
     "color-scheme": "prefer-light",
 }
 SAVED = STATE.parent / "windows_95-gsettings.json"
@@ -61,6 +64,16 @@ def hyprbars_build_id() -> str:
     return hashlib.sha256(deps).hexdigest()[:12]
 
 
+def unloadable(so: Path) -> bool:
+    """False if `so` has STB_GNU_UNIQUE symbols: glibc never dlcloses such a
+    library, so Hyprland's unload would leave the plugin's code and event
+    listeners running on freed state (the patch builds with -fno-gnu-unique)."""
+    if not have("readelf"):
+        return True
+    syms = subprocess.run(["readelf", "-W", "--dyn-syms", str(so)], capture_output=True, text=True).stdout
+    return " UNIQUE " not in syms
+
+
 def build_hyprbars() -> bool:
     """Build the patched hyprbars for this Hyprland (once) and point
     HYPRBARS_CURRENT at it. False (and no title bars) if it can't be built."""
@@ -93,15 +106,19 @@ def build_hyprbars() -> bool:
             print(f"windows_95: hyprbars build failed ({e}), no title bars")
             return False
         HYPRBARS_DIR.mkdir(parents=True, exist_ok=True)
+        built = Path(build, "libhyprbars.so")
+        if not unloadable(built):
+            print("windows_95: hyprbars build has STB_GNU_UNIQUE symbols, so Hyprland "
+                  "couldn't unload it (and would crash on a later reload); no title bars")
+            return False
         tmp = so.with_suffix(".tmp")
-        tmp.write_bytes(Path(build, "libhyprbars.so").read_bytes())
+        tmp.write_bytes(built.read_bytes())
         tmp.replace(so)
 
     HYPRBARS_CURRENT.write_text(str(so))
-    # older builds: unload before the reload in super().install() loads `so`.
-    # Letting the reload swap one hyprbars for another in a single pass crashed
-    # Hyprland (a call into the unloaded .so). Deleting after is safe: the
-    # mapping outlives the file.
+    # older builds: unload before the reload in super().install() loads `so`,
+    # so the two are never loaded at once. Deleting after is safe: the mapping
+    # outlives the file.
     for old in HYPRBARS_DIR.glob("hyprbars-*.so"):
         if old != so:
             if in_hyprland():
