@@ -30,7 +30,9 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
 
         UsageWidget {}
+        BarSeparator {}
         NetworkWidget {}
+        BarSeparator {}
         PowerWidget {}
     }
 }

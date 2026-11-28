@@ -1,0 +1,23 @@
+# wofi settings (applies to all modes)
+
+# launcher window width in px
+width=600
+
+# prompt shown in the search box (default is the mode name, "drun")
+prompt=Run
+
+# drun icon size in px — 64 keeps the chunky look consistent with
+# the 18-20px fonts everywhere else (wofi default is 32)
+image_size=64
+
+# window height = this many rows — on wofi 1.5.3 all six fit: the
+# surface sizes itself to the search strip plus lines x row height
+# (measured 70 + 6x80 = 550, plus 8 more once the #outer-box bottom
+# padding lands)
+lines=6
+
+# render the icon column next to entries
+allow_images=true
+
+# no scrollbar — the window sizes itself to the list
+hide_scroll=true

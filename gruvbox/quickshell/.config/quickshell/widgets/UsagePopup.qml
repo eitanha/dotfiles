@@ -2,86 +2,18 @@
 // 2-minute graph for each bar stat, then disks and top processes.
 // Disks and processes are only sampled while the popup is open.
 
-import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.services
 
-PopupWindow {
+BarPopup {
     id: popup
-
-    // a rounded card with a small gray title; children stack below it
-    component Panel: Rectangle {
-        id: panel
-
-        property string title
-        default property alias content: body.data
-
-        Layout.fillWidth: true
-        implicitHeight: body.implicitHeight + 24
-        color: Theme.bg1
-
-        ColumnLayout {
-            id: body
-            anchors.fill: parent
-            anchors.margins: 12
-            spacing: 6
-
-            Label { text: panel.title; color: Theme.gray }
-        }
-    }
-
-    component Label: StyledText {
-        font.pixelSize: Theme.fontSizeSmall
-        elide: Text.ElideRight
-    }
-
-    // headline number + history graph + detail lines
-    component Stat: Panel {
-        id: stat
-
-        property int value
-        property string unit: "%"
-        property list<real> history
-        property list<string> details
-
-        Layout.preferredWidth: 1      // equal-width grid columns
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
-
-            StyledText {
-                Layout.preferredWidth: 96
-                text: stat.value < 0 ? "--" : stat.value + stat.unit
-                color: Theme.usageColor(stat.value)
-                font.pixelSize: Theme.fontSizeLarge
-            }
-
-            Graph {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 48
-                values: stat.history
-                color: Theme.usageColor(stat.value)
-            }
-        }
-
-        Repeater {
-            model: stat.details
-            Label {
-                required property string modelData
-                Layout.fillWidth: true
-                text: modelData
-            }
-        }
-    }
 
     // horizontal fill bar, fraction 0-1
     component Meter: Rectangle {
         property real fraction
-        property color fillColor: Theme.aqua
 
         implicitHeight: 8
         color: Theme.bg2
@@ -89,20 +21,9 @@ PopupWindow {
         Rectangle {
             width: parent.width * Math.min(parent.fraction, 1)
             height: parent.height
-            color: parent.fillColor
+            color: Theme.usageColor(100 * parent.fraction)
         }
     }
-
-    // hang centered below the pill, with a small gap
-    anchor.edges: Edges.Bottom
-    anchor.gravity: Edges.Bottom
-    anchor.margins.bottom: -6
-    grabFocus: true     // click outside to close
-    visible: false
-
-    implicitWidth: 640
-    implicitHeight: content.implicitHeight + 32
-    color: "transparent"
 
     property var disks: []          // { mount, used, size } in bytes
     property var processes: []      // { name, cpu, mem } in percent
@@ -154,123 +75,108 @@ PopupWindow {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.popupBg
-        border.color: Theme.popupBorder
+    GridLayout {
+        Layout.fillWidth: true
+        columns: 2
+        columnSpacing: 12
+        rowSpacing: 12
 
-        ColumnLayout {
-            id: content
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 12
+        StatCard {
+            title: "CPU"
+            value: CpuInfo.usage
+            history: CpuInfo.history
+            details: [CpuInfo.model,
+                      `${CpuInfo.threads} threads · load ${CpuInfo.loadAvg}`]
+        }
 
-            GridLayout {
+        StatCard {
+            title: "Memory"
+            value: MemInfo.usage
+            history: MemInfo.history
+            details: [`${popup.gib(MemInfo.used)} / ${popup.gib(MemInfo.total)} GiB`,
+                      MemInfo.swapTotal > 0
+                          ? `swap ${popup.gib(MemInfo.swapUsed)} / ${popup.gib(MemInfo.swapTotal)} GiB`
+                          : "no swap"]
+        }
+
+        StatCard {
+            title: "GPU"
+            value: GpuInfo.usage
+            history: GpuInfo.history
+            details: GpuInfo.usage < 0
+                ? ["nvidia-smi unreachable"]
+                : [GpuInfo.name,
+                   `VRAM ${popup.gib(GpuInfo.memUsed)} / ${popup.gib(GpuInfo.memTotal)} GiB · ${Math.round(GpuInfo.power)} W`]
+        }
+
+        StatCard {
+            title: "Temperature"
+            value: TempInfo.temperature
+            text: value < 0 ? "--" : value + "°C"
+            history: TempInfo.history
+            details: ["CPU package",
+                      GpuInfo.temperature < 0 ? "GPU --" : `GPU ${GpuInfo.temperature}°C`]
+        }
+    }
+
+    Card {
+        title: "Disks"
+
+        Repeater {
+            model: popup.disks
+
+            RowLayout {
+                required property var modelData
+
                 Layout.fillWidth: true
-                columns: 2
-                columnSpacing: 12
-                rowSpacing: 12
+                spacing: 12
 
-                Stat {
-                    title: "CPU"
-                    value: CpuInfo.usage
-                    history: CpuInfo.history
-                    details: [CpuInfo.model,
-                              `${CpuInfo.threads} threads · load ${CpuInfo.loadAvg}`]
+                SmallText {
+                    Layout.preferredWidth: 120
+                    text: modelData.mount
                 }
 
-                Stat {
-                    title: "Memory"
-                    value: MemInfo.usage
-                    history: MemInfo.history
-                    details: [`${popup.gib(MemInfo.used)} / ${popup.gib(MemInfo.total)} GiB`,
-                              MemInfo.swapTotal > 0
-                                  ? `swap ${popup.gib(MemInfo.swapUsed)} / ${popup.gib(MemInfo.swapTotal)} GiB`
-                                  : "no swap"]
+                Meter {
+                    Layout.fillWidth: true
+                    fraction: modelData.used / modelData.size
                 }
 
-                Stat {
-                    title: "GPU"
-                    value: GpuInfo.usage
-                    history: GpuInfo.history
-                    details: GpuInfo.usage < 0
-                        ? ["nvidia-smi unreachable"]
-                        : [GpuInfo.name,
-                           `VRAM ${popup.gib(GpuInfo.memUsed)} / ${popup.gib(GpuInfo.memTotal)} GiB · ${Math.round(GpuInfo.power)} W`]
-                }
-
-                Stat {
-                    title: "Temperature"
-                    value: TempInfo.temperature
-                    unit: "°C"
-                    history: TempInfo.history
-                    details: ["CPU package",
-                              GpuInfo.temperature < 0 ? "GPU --" : `GPU ${GpuInfo.temperature}°C`]
+                SmallText {
+                    Layout.preferredWidth: 160
+                    horizontalAlignment: Text.AlignRight
+                    text: `${popup.gib(modelData.used)} / ${popup.gib(modelData.size)} GiB`
                 }
             }
+        }
+    }
 
-            Panel {
-                title: "Disks"
+    Card {
+        title: "Processes"
 
-                Repeater {
-                    model: popup.disks
+        Repeater {
+            model: popup.processes
 
-                    RowLayout {
-                        required property var modelData
-                        readonly property real fraction: modelData.used / modelData.size
+            RowLayout {
+                required property var modelData
 
-                        Layout.fillWidth: true
-                        spacing: 12
+                Layout.fillWidth: true
+                spacing: 12
 
-                        Label {
-                            Layout.preferredWidth: 120
-                            text: modelData.mount
-                        }
-
-                        Meter {
-                            Layout.fillWidth: true
-                            fraction: parent.fraction
-                            fillColor: Theme.usageColor(100 * parent.fraction)
-                        }
-
-                        Label {
-                            Layout.preferredWidth: 160
-                            horizontalAlignment: Text.AlignRight
-                            text: `${popup.gib(modelData.used)} / ${popup.gib(modelData.size)} GiB`
-                        }
-                    }
+                SmallText {
+                    Layout.fillWidth: true
+                    text: modelData.name
                 }
-            }
 
-            Panel {
-                title: "Processes"
+                SmallText {
+                    Layout.preferredWidth: 90
+                    horizontalAlignment: Text.AlignRight
+                    text: `${modelData.cpu.toFixed(1)}% cpu`
+                }
 
-                Repeater {
-                    model: popup.processes
-
-                    RowLayout {
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: 12
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: modelData.name
-                        }
-
-                        Label {
-                            Layout.preferredWidth: 90
-                            horizontalAlignment: Text.AlignRight
-                            text: `${modelData.cpu.toFixed(1)}% cpu`
-                        }
-
-                        Label {
-                            Layout.preferredWidth: 90
-                            horizontalAlignment: Text.AlignRight
-                            text: `${modelData.mem.toFixed(1)}% mem`
-                        }
-                    }
+                SmallText {
+                    Layout.preferredWidth: 90
+                    horizontalAlignment: Text.AlignRight
+                    text: `${modelData.mem.toFixed(1)}% mem`
                 }
             }
         }

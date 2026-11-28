@@ -11,6 +11,7 @@ Singleton {
     readonly property color bg0: "#282828"
     readonly property color bg1: "#3c3836"      // the bar
     readonly property color bg2: "#504945"      // hover fills
+    readonly property color bg3: "#665c54"      // bar separators
 
     // foregrounds
     readonly property color fg: "#ebdbb2"
@@ -26,6 +27,8 @@ Singleton {
     readonly property color yellow: "#fabd2f"
     readonly property color orange: "#fe8019"
     readonly property color aqua: "#8ec07c"
+    readonly property color blue: "#83a598"
+    readonly property color purple: "#d3869b"
 
     // popups
     readonly property color popupBg: bg0
@@ -33,11 +36,14 @@ Singleton {
     readonly property color popupHover: bg1
 
     // metrics
-    readonly property string fontName: "MesloLGS Nerd Font Mono"
+    // not the Mono variant: letters are identical, but icons keep their
+    // natural width instead of being squeezed into one cell
+    readonly property string fontName: "MesloLGS Nerd Font"
     readonly property int fontSize: 20
     readonly property int fontSizeSmall: 14
     readonly property int fontSizeLarge: 28
     readonly property int barHeight: 36
+    readonly property int pillHeight: barHeight - 10    // hover capsules
     readonly property int hoverFadeMs: 150
 
     // a service's level (0 ok, 1 warning, 2 critical) as a color

@@ -2,27 +2,30 @@
 
 import Quickshell
 import QtQuick
+import QtQuick.Layouts
 import qs
 
-BarLabel {
+BarPill {
     id: root
-    text: ""
-    color: Theme.fg2
+
+    active: menu.visible
     onClicked: menu.visible = !menu.visible
 
-    PopupWindow {
+    PillLabel {
+        text: ""      // nerd font power glyph
+        color: Theme.fg2
+    }
+
+    BarPopup {
         id: menu
         anchor.item: root
+        // right-aligned under the button, growing toward the screen center
         anchor.edges: Edges.Bottom | Edges.Right
         anchor.gravity: Edges.Bottom | Edges.Left
-        grabFocus: true     // click outside to close
-        implicitWidth: 180
-        implicitHeight: items.height
-        color: Theme.popupBg
+        implicitWidth: 212
 
         Column {
-            id: items
-            width: parent.width
+            Layout.fillWidth: true
 
             Repeater {
                 model: [
@@ -58,7 +61,7 @@ BarLabel {
                     }
 
                     StyledText {
-                        x: 24
+                        x: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData[0]
                     }

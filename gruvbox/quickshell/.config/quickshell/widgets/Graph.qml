@@ -1,4 +1,4 @@
-// Area graph of `values` (0-100), oldest on the left, stretched to fill.
+// Area graph of `values` (0 to `max`), oldest on the left, stretched to fill.
 
 import QtQuick
 import QtQuick.Shapes
@@ -9,10 +9,11 @@ Shape {
 
     property list<real> values
     property color color: Theme.aqua
+    property real max: 100
 
     readonly property var points: values.map((v, i) => Qt.point(
         values.length > 1 ? i * width / (values.length - 1) : width,
-        height * (1 - Math.min(v, 100) / 100)))
+        height * (1 - Math.min(v / Math.max(max, 1), 1))))
 
     preferredRendererType: Shape.CurveRenderer     // antialiased
 

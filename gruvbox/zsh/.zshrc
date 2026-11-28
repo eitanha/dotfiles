@@ -130,7 +130,7 @@ alias fzfp='fzf --preview="bat --color=always {}"'
 
 alias icat='kitten icat'
 
-alias ls='eza'
+alias ls='eza --icons=always'
 
 alias glg='git log --oneline'
 alias glf="git log --oneline --color=always | fzf --ansi | awk '{print \$1}' | tr -d '\n' | pbcopy"
@@ -165,11 +165,11 @@ zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
 # force zsh not to show completion menu, which allows fzf-tab to capture the unambiguous prefix
 zstyle ':completion:*' menu no
 # preview directory's content with eza when completing cd
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always --icons $realpath'
+zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always --icons=always $realpath'
 #preview file's content with bat when completing nvim
 zstyle ':fzf-tab:complete:nvim*' fzf-preview '
     if [[ -d $realpath ]]; then
-        eza --color=always --icons $realpath
+        eza --color=always --icons=always $realpath
     else
         bat --color=always $realpath
     fi

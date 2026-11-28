@@ -8,6 +8,7 @@ focus_agent = "prefix+alt+1..9"
 
 [ui]
 status_indicators = "dots"
+prompt_new_tab_name = false
 
 [theme]
 name = "gruvbox"

@@ -1,0 +1,135 @@
+/* ─────────────────────────────────────────────────────────────
+   Gruvbox wofi — styled to match the waybar menus and the
+   pixel-border window look.
+   Palette ladder (dark, as used across the rice):
+     bg: 1d2021 (bg0_h) < 282828 (bg0) < 3c3836 (bg1) < 504945 (bg2) < 665c54 (bg3)
+     fg: fbf1c7 (fg0) > ebdbb2 (fg) > d5c4a1 (fg2) > bdae93 (fg3) > a89984 (fg4)
+     gray #928374 · green #98971a · bright green #b8bb26 (focused border)
+   ───────────────────────────────────────────────────────────── */
+
+* {
+    /* the same MesloLG Nerd Font as the waybar; 18px matches the
+       kitty terminal text size */
+    font-family: "MesloLGS Nerd Font Mono";
+    font-size: 18px;
+}
+
+window {
+    /* bg0 at 95% — the same opacity as the kitty windows, so the
+       kawase blur shows through behind the launcher (layer rules
+       in hyprland.lua enable blur for the wofi layer) */
+    background-color: rgba(40, 40, 40, 0.95);
+
+    /* bg2 border, the same color as the waybar menu border, at
+       2px like the compositor's pixel window borders */
+    border: 2px solid #504945;
+
+    /* sharp corners — hyprland rounding is 0 everywhere */
+    border-radius: 0;
+}
+
+/* ── search box ─────────────────────────────────────────── */
+
+#input {
+    /* recessed one step below the window surface: bg0_h, like a
+       text field carved into the bg0 panel */
+    background-color: rgba(29, 32, 33, 0.95);
+
+    /* typed text: fg */
+    color: #ebdbb2;
+
+    /* caret in bright green — the focused-window border color */
+    caret-color: #b8bb26;
+
+    border: none;
+    border-radius: 0;
+    padding: 12px 16px;
+    /* THE magic number. Wofi sizes the list viewport as
+       window_h - search_box_h, then hardcodes a +5 into
+       window_h = row_pitch * lines + 5 — which lands the list's
+       clip edge inside the last row, cutting an icon against the
+       window border. Feeding the misalignment back through the
+       search box's own margin makes wofi's subtraction land the
+       clip in the invisible band between two painted rows.
+       Measured here: painted rows sit 93px apart (80 painted +
+       13px of the GTK theme's flow-box margin), and this value
+       puts the clip mid-band. Retune if image_size, entry padding,
+       or the font size changes — each extra px here moves the
+       clip 1px up. */
+    margin: 8px 8px 4px 8px;
+}
+
+#input placeholder {
+    /* the "Run" prompt sits dim, like unoccupied waybar workspaces */
+    color: #928374;
+}
+
+/* ── entries ─────────────────────────────────────────────── */
+
+#outer-box,
+#inner-box {
+    /* containers stay transparent — the window background shows
+       through everywhere */
+    background-color: transparent;
+    border: none;
+    margin: 0;
+    padding: 0;
+}
+
+#outer-box {
+    /* breathing room between the last row and the bottom border —
+       wofi grows the surface by this much (550 -> 558 measured)
+       and the scroll gives up the same amount, clipping into the
+       last row's invisible bottom padding, never the icon */
+    padding-bottom: 8px;
+}
+
+#scroll {
+    /* no extra margin here — wofi sets this widget's size request
+       itself (window_h - search_h), and any margin it doesn't know
+       about makes GTK squeeze the rows on the first reflow, which
+       wofi then latches as the row height and collapses the window.
+       The row-boundary alignment lives in #input's margin-bottom. */
+    background-color: transparent;
+    border: none;
+    margin: 0;
+}
+
+#entry {
+    /* flat on bg0 while unselected; the transparent left edge
+       reserves the 2px the selected accent below occupies, so
+       row contents never shift when the selection moves */
+    background-color: transparent;
+    border-left: 2px solid transparent;
+    /* the Gruvbox-Dark GTK theme rounds list rows — zero it here
+       or the selected fill and its green edge come out pillowed */
+    border-radius: 0;
+    padding: 8px 12px;
+    margin: 0 8px;
+}
+
+#entry:selected {
+    /* like the waybar menuitem hover: one step up the ladder
+       (bg0 -> bg1), plus a bright green left edge — the same
+       color as the focused window border */
+    background-color: #3c3836;
+    border-left: 2px solid #b8bb26;
+    /* and again here, in case the theme targets selected rows */
+    border-radius: 0;
+}
+
+#text {
+    /* unselected rows: fg */
+    color: #ebdbb2;
+}
+
+#text:selected {
+    /* the selected row raises its text one step too (fg -> fg0),
+       the way waybar hovers move exactly one shade */
+    color: #fbf1c7;
+}
+
+#img {
+    /* a little air between the drun icon and the app name */
+    margin-right: 12px;
+}

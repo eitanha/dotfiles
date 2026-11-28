@@ -43,8 +43,12 @@ local menu        = "hyprlauncher"
 -- (picom is not needed - Hyprland is the compositor;
 --  xset -dpms is not needed - hypridle manages the screen)
 hl.on("hyprland.start", function ()
-    hl.exec_cmd("waybar")
-    hl.exec_cmd("waypaper --restore") -- re-applies the last picked wallpaper; starts hyprpaper on demand
+    -- pre-start the daemon so a wallpaper shows almost immediately, instead of
+    -- waiting for waypaper's slow Python startup to spawn hyprpaper on demand
+    hl.exec_cmd("hyprpaper")
+    hl.exec_cmd("quickshell") -- the custom QML bar (gruvbox/quickshell), replaces waybar
+    -- hl.exec_cmd("waybar") -- retired in favour of the quickshell bar
+    hl.exec_cmd("waypaper --restore") -- re-applies the last picked wallpaper over hyprpaper's default
     hl.exec_cmd("hypridle")
     hl.exec_cmd("hyprpolkitagent")
     hl.exec_cmd("nm-applet")
@@ -126,6 +130,19 @@ hl.config({
             color        = 0xee1a1a1a,
         },
 
+        -- picom parity: kawase blur (picom: blur-background with
+        -- blur-method "dual_kawase", blur-strength 3). With
+        -- new_optimizations (on by default) it only shows through
+        -- transparent windows, i.e. the 95%-opacity kitty/zed windows;
+        -- the focused ones are excluded by their no-blur window rules,
+        -- mirroring picom's blur-background-exclude.
+        blur = {
+            enabled        = true,
+            size           = 8,     -- the "blur strength" knob; tweak to taste
+            passes         = 1,     -- raise for a smoother (but costlier) blur
+            ignore_opacity = false, -- blur shows through the 95% alpha like
+                                     -- picom does, instead of at full strength
+        },
     },
 
     animations = {
@@ -387,6 +404,10 @@ hl.define_submap("resize", function()
     hl.bind("escape", hl.dsp.submap("reset"))
 end)
 
+-- lock screen: hyprlock, with the same pidof guard as hypridle's lock_cmd
+-- so repeated presses never stack instances
+hl.bind(mainMod .. " + escape", hl.dsp.exec_cmd("pidof hyprlock || hyprlock"))
+
 -- exit session (was: $mod+Shift+e) - uwsm stop = clean teardown for the uwsm session
 hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("uwsm stop"))
 
@@ -469,9 +490,46 @@ hl.window_rule({
     float = true,
 })
 
--- kitty: no blur behind the terminal
+-- kitty: no blur behind the *focused* terminal only, so unfocused kitty
+-- windows show the kawase blur behind them (picom parity:
+-- blur-background-exclude = "class_g = 'kitty' && focused")
 hl.window_rule({
     name    = "kitty-no-blur",
-    match   = { class = "kitty" },
+    match   = { class = "kitty", focus = true },
     no_blur = true,
+})
+
+-- kitty: 95% opacity under Hyprland. Hyprland is the compositor here (no
+-- picom), so this mirrors picom's opacity-rule = "95:class_g = 'kitty'"
+-- from the i3/X11 setup.
+hl.window_rule({
+    name    = "kitty-transparency",
+    match   = { class = "kitty" },
+    opacity = "0.95",
+})
+
+-- zed: same treatment as kitty above. 95% opacity so the kawase blur
+-- shows through, but no blur behind the *focused* editor window so the
+-- code you're reading stays sharp (picom parity:
+-- blur-background-exclude for the focused window).
+hl.window_rule({
+    name    = "zed-no-blur",
+    match   = { class = "dev.zed.Zed", focus = true },
+    no_blur = true,
+})
+
+hl.window_rule({
+    name    = "zed-transparency",
+    match   = { class = "dev.zed.Zed" },
+    opacity = "0.95",
+})
+
+-- wofi: the launcher is a layer-shell surface, not a toplevel, so
+-- window rules don't reach it — the blur has to be enabled with a
+-- layer rule for its namespace. Its style.css already paints the
+-- window at 95% alpha like kitty, so the kawase blur shows through.
+hl.layer_rule({
+    name  = "wofi-blur",
+    match = { namespace = "^wofi$" },
+    blur  = true,
 })
