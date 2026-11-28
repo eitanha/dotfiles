@@ -4,6 +4,7 @@
 
 import Quickshell.Io
 import QtQuick
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import qs
 import qs.services
@@ -26,7 +27,45 @@ BarPopup {
     }
 
     property var disks: []          // { mount, used, size } in bytes
-    property var processes: []      // { name, cpu, mem } in percent
+    property var processes: []      // { name, cpu, mem } in percent, as sampled
+    property string sortKey: "cpu"  // "name", "cpu" or "mem"
+    property bool sortDescending: true
+
+    // clicking the sorted column flips its direction; a new column starts
+    // descending for numbers, A-Z for names
+    function sortBy(key: string) {
+        if (sortKey === key) {
+            sortDescending = !sortDescending;
+        } else {
+            sortKey = key;
+            sortDescending = key !== "name";
+        }
+        updateProcessModel();
+    }
+
+    // sorted copy of `processes`, written into the ListModel row by row
+    // so the list keeps its scroll position across samples
+    function updateProcessModel() {
+        const key = sortKey;
+        const dir = sortDescending ? -1 : 1;
+        const byName = (a, b) => a.name.localeCompare(b.name);
+        const sorted = processes.slice().sort((a, b) =>
+            dir * (key === "name" ? byName(a, b) : a[key] - b[key]) || byName(a, b));
+        sorted.forEach((p, i) => {
+            if (i < processModel.count)
+                processModel.set(i, p);
+            else
+                processModel.append(p);
+        });
+        if (processModel.count > sorted.length)
+            processModel.remove(sorted.length, processModel.count - sorted.length);
+    }
+
+    onProcessesChanged: updateProcessModel()
+
+    ListModel {
+        id: processModel
+    }
 
     function gib(bytes: real): string {
         return (bytes / 2 ** 30).toFixed(1);
@@ -48,12 +87,12 @@ BarPopup {
     }
 
     // top's second frame: %CPU over the last second, not since process
-    // start. Prints "%cpu %mem command" for the six busiest processes.
+    // start. Prints "%cpu %mem command" for every process.
     Process {
         id: top
         command: ["sh", "-c",
             "top -b -n 2 -d 1 -o %CPU -w 512 | awk '/^top -/ { n++ } " +
-            "n == 2 && $1 ~ /^[0-9]+$/ && $12 != \"top\" { c = $12; for (i = 13; i <= NF; i++) c = c \" \" $i; print $9, $10, c }' | head -n 6"]
+            "n == 2 && $1 ~ /^[0-9]+$/ && $12 != \"top\" { c = $12; for (i = 13; i <= NF; i++) c = c \" \" $i; print $9, $10, c }'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 popup.processes = text.trim().split("\n").filter(l => l).map(l => {
@@ -153,30 +192,87 @@ BarPopup {
     Card {
         title: "Processes"
 
-        Repeater {
-            model: popup.processes
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.rightMargin: processList.scrollWidth
+            spacing: 12
 
-            RowLayout {
-                required property var modelData
+            Repeater {
+                model: [["Name", "name"], ["CPU", "cpu"], ["Memory", "mem"]]
 
-                Layout.fillWidth: true
+                SmallText {
+                    id: heading
+                    required property var modelData
+                    readonly property bool sorted: popup.sortKey === modelData[1]
+
+                    Layout.fillWidth: modelData[1] === "name"
+                    Layout.preferredWidth: modelData[1] === "name" ? -1 : 90
+                    horizontalAlignment: modelData[1] === "name" ? Text.AlignLeft : Text.AlignRight
+                    text: modelData[0] + (sorted ? (popup.sortDescending ? " ▾" : " ▴") : "")
+                    color: headingMouse.containsMouse || sorted ? Theme.fg : Theme.gray
+
+                    MouseArea {
+                        id: headingMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: popup.sortBy(heading.modelData[1])
+                    }
+                }
+            }
+        }
+
+        ListView {
+            id: processList
+            readonly property int scrollWidth: scrollBar.visible ? scrollBar.width + 4 : 0
+
+            Layout.fillWidth: true
+            Layout.preferredHeight: 10 * 22
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: processModel
+
+            T.ScrollBar.vertical: T.ScrollBar {
+                id: scrollBar
+                // the bare template doesn't size itself from its parts
+                implicitWidth: 6
+                policy: T.ScrollBar.AlwaysOn
+                minimumSize: 0.1
+                visible: processList.contentHeight > processList.height
+                contentItem: Rectangle {
+                    implicitWidth: 6
+                    color: scrollBar.pressed ? Theme.fg2 : Theme.gray
+                }
+                background: Rectangle {
+                    implicitWidth: 6
+                    color: Theme.bg2
+                }
+            }
+
+            delegate: RowLayout {
+                required property string name
+                required property real cpu
+                required property real mem
+
+                width: processList.width - processList.scrollWidth
+                height: 22
                 spacing: 12
 
                 SmallText {
                     Layout.fillWidth: true
-                    text: modelData.name
+                    text: name
                 }
 
                 SmallText {
                     Layout.preferredWidth: 90
                     horizontalAlignment: Text.AlignRight
-                    text: `${modelData.cpu.toFixed(1)}% cpu`
+                    text: `${cpu.toFixed(1)}%`
                 }
 
                 SmallText {
                     Layout.preferredWidth: 90
                     horizontalAlignment: Text.AlignRight
-                    text: `${modelData.mem.toFixed(1)}% mem`
+                    text: `${mem.toFixed(1)}%`
                 }
             }
         }
