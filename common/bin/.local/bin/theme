@@ -85,13 +85,22 @@ def cmd_set(args) -> None:
     print(f"theme: {new.name}  (open shells/nvim pick it up when restarted)")
 
 
+class Parser(argparse.ArgumentParser):
+    """On bad input, show the full help (not just the one-line usage) plus the error."""
+
+    def error(self, message: str):
+        self.print_help(sys.stderr)
+        self.exit(2, f"\n{self.prog}: error: {message}\n")
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="theme", description="switch the active dotfiles theme")
-    sub = parser.add_subparsers(dest="cmd", required=True)
+    # subparsers are created with the same class, so `theme set` gets this too
+    parser = Parser(prog="theme", description="switch the active dotfiles theme")
+    sub = parser.add_subparsers(dest="command", metavar="command", title="commands", required=True)
     sub.add_parser("list", help="available themes (* = active)").set_defaults(func=cmd_list)
     sub.add_parser("current", help="print the active theme").set_defaults(func=cmd_current)
     p = sub.add_parser("set", help="switch to a theme")
-    p.add_argument("name")
+    p.add_argument("name", help="theme to switch to (see `theme list`)")
     p.set_defaults(func=cmd_set)
     args = parser.parse_args()
     args.func(args)
