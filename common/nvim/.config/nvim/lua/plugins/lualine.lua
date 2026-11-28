@@ -7,7 +7,7 @@ return {
 		end
 		require("lualine").setup({
 			options = {
-				theme = 'gruvbox'
+				theme = 'auto' -- follows the theme's colorscheme
 			}
 		})
 	end

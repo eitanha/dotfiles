@@ -1,7 +1,7 @@
 # herdr runtime state — the stowed config dir doubles as herdr's live
 # state dir, so it drops process-local junk here while it runs
-gruvbox/herdr/.config/herdr/*.log
-gruvbox/herdr/.config/herdr/*.sock
-gruvbox/herdr/.config/herdr/.plugins.lock
-gruvbox/herdr/.config/herdr/session.json
-gruvbox/herdr/.config/herdr/session-snapshots/
+common/herdr/.config/herdr/*.log
+common/herdr/.config/herdr/*.sock
+common/herdr/.config/herdr/.plugins.lock
+common/herdr/.config/herdr/session.json
+common/herdr/.config/herdr/session-snapshots/

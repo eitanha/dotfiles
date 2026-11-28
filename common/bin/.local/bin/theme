@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# theme — switch the active dotfiles theme.
+#
+#   theme list            available themes (* = active)
+#   theme current         print the active theme
+#   theme set <name>      unstow the active theme, stow <name>, reload the desktop
+#
+# A theme is a directory of stow packages: themes/<name>/<app>/...  Every
+# subdirectory except hooks/ is a package. Optional hooks:
+#   themes/<name>/hooks/unapply.sh   run before switching away (stop its bar…)
+#   themes/<name>/hooks/apply.sh     run after switching to it (start its bar…)
+set -euo pipefail
+
+DOTFILES=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../.." && pwd)
+THEMES=$DOTFILES/themes
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/theme
+
+die() { printf 'theme: %s\n' "$*" >&2; exit 1; }
+
+current() { [[ -r $STATE ]] && cat "$STATE" || true; }
+
+packages() {  # theme -> its stow packages
+  local d
+  for d in "$THEMES/$1"/*/; do
+    d=$(basename "$d")
+    [[ $d == hooks ]] || printf '%s\n' "$d"
+  done
+}
+
+stow_theme() {  # stow-args... theme
+  local theme=${*: -1}
+  local -a pkgs
+  mapfile -t pkgs < <(packages "$theme")
+  (( ${#pkgs[@]} )) || return 0
+  stow -d "$THEMES/$theme" -t "$HOME" "${@:1:$#-1}" "${pkgs[@]}"
+}
+
+unfold_shared() {  # theme
+  # Apps split across common/ and the theme (e.g. hypr: hyprland.lua from
+  # common, theme.lua from the theme) share a target dir. Stow can't unfold a
+  # link owned by another stow dir, so restow those common packages with
+  # --no-folding: their dirs become real dirs that both sides link into.
+  local p
+  while read -r p; do
+    [[ -d $DOTFILES/common/$p ]] || continue
+    stow -d "$DOTFILES/common" -t "$HOME" --no-folding -R "$p"
+  done < <(packages "$1")
+}
+
+hook() {  # theme name
+  local h=$THEMES/$1/hooks/$2.sh
+  [[ -x $h ]] && "$h" || true
+}
+
+reload() {
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null; then
+    hyprctl reload >/dev/null
+  fi
+  pkill -USR1 -x kitty 2>/dev/null || true   # kitty: reload config
+  pkill -USR2 -x ghostty 2>/dev/null || true # ghostty: reload config
+  local ini=$HOME/.config/gtk-3.0/settings.ini gtk
+  if [[ -r $ini ]] && command -v gsettings >/dev/null; then
+    gtk=$(sed -n 's/^gtk-theme-name *= *//p' "$ini")
+    [[ -n $gtk ]] && gsettings set org.gnome.desktop.interface gtk-theme "$gtk"
+  fi
+}
+
+cmd_set() {
+  local new=${1:-} old
+  [[ -n $new ]] || die "usage: theme set <name>"
+  [[ -d $THEMES/$new ]] || die "no such theme: $new (try: theme list)"
+  old=$(current)
+
+  if [[ -n $old && -d $THEMES/$old ]]; then
+    hook "$old" unapply
+    stow_theme -D "$old"
+  fi
+
+  unfold_shared "$new"
+
+  # stow checks for conflicts before changing anything, so a failure here
+  # leaves nothing half-linked and the old theme can simply be put back.
+  if ! stow_theme "$new"; then
+    printf 'theme: stowing %s failed, restoring %s\n' "$new" "${old:-nothing}" >&2
+    [[ -n $old && -d $THEMES/$old ]] && stow_theme "$old" && hook "$old" apply
+    exit 1
+  fi
+
+  mkdir -p "$(dirname "$STATE")"
+  printf '%s\n' "$new" >"$STATE"
+
+  reload
+  hook "$new" apply
+  printf 'theme: %s\n' "$new"
+  printf '       (open shells/nvim pick up the change when restarted)\n'
+}
+
+case ${1:-} in
+  list)
+    cur=$(current)
+    for d in "$THEMES"/*/; do
+      d=$(basename "$d"); [[ $d == "$cur" ]] && echo "* $d" || echo "  $d"
+    done ;;
+  current) c=$(current); [[ -n $c ]] && echo "$c" || die "no theme set" ;;
+  set) shift; cmd_set "$@" ;;
+  *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac
