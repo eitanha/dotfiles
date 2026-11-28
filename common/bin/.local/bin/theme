@@ -5,8 +5,8 @@
   theme current       print the active theme
   theme set <name>    uninstall the active theme, install <name>
 
-Each theme installs itself: themes/<name>/theme.py defines `class Theme`
-with install() and uninstall() (usually a dotfiles.StowTheme subclass).
+Each theme installs itself: themes/<name>/theme.py defines `class Theme`,
+a dotfiles.BaseTheme (install() / uninstall()), usually via StowTheme.
 """
 
 import argparse
@@ -17,7 +17,7 @@ from pathlib import Path
 # this file is a stow link: resolve it to find the repo and its lib/
 sys.dont_write_bytecode = True  # no __pycache__ inside theme/lib dirs
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "lib"))
-from dotfiles import STATE, THEMES  # noqa: E402
+from dotfiles import STATE, THEMES, BaseTheme  # noqa: E402
 
 
 def die(msg: str) -> None:
@@ -35,15 +35,16 @@ def current() -> str | None:
         return None
 
 
-def load(name: str):
+def load(name: str) -> BaseTheme:
     """Import themes/<name>/theme.py and return its Theme instance."""
     directory = THEMES / name
     spec = importlib.util.spec_from_file_location(f"themes.{name}", directory / "theme.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    if not hasattr(module, "Theme"):
-        die(f"{directory / 'theme.py'} defines no Theme class")
-    return module.Theme(directory)
+    cls = getattr(module, "Theme", None)
+    if not (isinstance(cls, type) and issubclass(cls, BaseTheme)):
+        die(f"{directory / 'theme.py'} must define `class Theme(BaseTheme)` (or a StowTheme subclass)")
+    return cls(directory)
 
 
 def cmd_list(_args) -> None:

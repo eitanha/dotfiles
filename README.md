@@ -26,7 +26,9 @@ if `install()` raises.
 
 ## Writing a theme
 
-Each theme installs itself. The usual case is subclassing `StowTheme`. Its
+Each theme installs itself. `theme.py` defines `class Theme`, which must be a
+`BaseTheme` (abstract: `install()` / `uninstall()`). Subclass `BaseTheme` directly
+for a theme that does its own thing, or `StowTheme`, the stow implementation. Its
 `install()` stows every subdirectory of the theme as a package, unfolds any
 shared common/ package (see below) and reloads hyprland, kitty, ghostty and gtk. You add
 your own steps around it:

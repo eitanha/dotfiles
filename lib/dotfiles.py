@@ -1,10 +1,11 @@
 """Shared helpers for the `theme` switcher and the themes' theme.py installers.
 
 A theme is a directory themes/<name>/ with a theme.py that defines
-`class Theme` with install() and uninstall(). Most themes subclass
-StowTheme, which stows every package directory in the theme and reloads the
-desktop; they add their own steps (start a bar, set a wallpaper, build
-something) around super().install() / super().uninstall().
+`class Theme`, a BaseTheme (abstract: install() / uninstall()). Most themes
+subclass StowTheme, the stow implementation, which stows every package
+directory in the theme and reloads the desktop. They add their own steps
+(start a bar, set a wallpaper, build something) around super().install() /
+super().uninstall(). A theme that doesn't fit stow subclasses BaseTheme directly.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import configparser
 import os
 import shutil
 import subprocess
+from abc import ABC, abstractmethod
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -109,14 +111,30 @@ def apply_gtk_theme() -> None:
         subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", name])
 
 
-# --- base class for themes ---------------------------------------------------
+# --- theme classes -----------------------------------------------------------
 
-class StowTheme:
-    """A theme made of stow packages: every subdirectory of the theme dir."""
+class BaseTheme(ABC):
+    """What the `theme` switcher sees: something that can install and uninstall itself.
+
+    themes/<name>/theme.py must define `class Theme(BaseTheme)`, directly or
+    through an implementation such as StowTheme. install() should raise on
+    failure (the switcher then rolls back to the previous theme), and
+    uninstall() must undo whatever install() did.
+    """
 
     def __init__(self, directory: Path):
         self.dir = directory
         self.name = directory.name
+
+    @abstractmethod
+    def install(self) -> None: ...
+
+    @abstractmethod
+    def uninstall(self) -> None: ...
+
+
+class StowTheme(BaseTheme):
+    """BaseTheme implemented with stow: every subdirectory of the theme dir is a package."""
 
     @property
     def packages(self) -> list[str]:
