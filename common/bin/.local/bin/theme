@@ -4,7 +4,8 @@
   theme list          available themes (* = active)
   theme current       print the active theme
   theme set <name>    uninstall the active theme, install <name>
-  theme update        bring the active theme up to date with the system
+  theme update [name] bring a theme (default: the active one) up to date with
+                      the system
 
 Each theme installs itself: themes/<name>/theme.py defines `class Theme`,
 a dotfiles.BaseTheme (install() / uninstall()), usually via StowTheme.
@@ -86,10 +87,12 @@ def cmd_set(args) -> None:
     print(f"theme: {new.name}  (open shells/nvim pick it up when restarted)")
 
 
-def cmd_update(_args) -> None:
-    name = current()
+def cmd_update(args) -> None:
+    name = args.name or current()
+    if not name:
+        die("no theme set (name one: theme update <name>)")
     if name not in available():
-        die("no theme set")
+        die(f"no such theme: {name} (themes: {', '.join(available())})")
     load(name).update()
 
 
@@ -110,8 +113,10 @@ def main() -> None:
     p = sub.add_parser("set", help="switch to a theme")
     p.add_argument("name", help="theme to switch to (see `theme list`)")
     p.set_defaults(func=cmd_set)
-    sub.add_parser("update", help="bring the active theme up to date with the system "
-                   "(e.g. rebuild plugins for an updated Hyprland)").set_defaults(func=cmd_update)
+    p = sub.add_parser("update", help="bring a theme up to date with the system "
+                       "(e.g. rebuild plugins for an updated Hyprland)")
+    p.add_argument("name", nargs="?", help="theme to update (default: the active one)")
+    p.set_defaults(func=cmd_update)
     args = parser.parse_args()
     args.func(args)
 
