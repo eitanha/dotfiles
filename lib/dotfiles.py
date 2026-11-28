@@ -209,11 +209,14 @@ def write_herdr_config(theme_dir: Path | None) -> None:
 SDDM_THEMES = Path("/usr/share/sddm/themes")
 SDDM_NAME = "dotfiles"
 SDDM_DEST = SDDM_THEMES / SDDM_NAME
-# what makes it the greeter. sddm reads /etc/sddm.conf after conf.d/, so
-# a Current= there is changed too
+# what makes it the greeter, and its input method: Qt's on-screen keyboard
+# or none. sddm reads /etc/sddm.conf after conf.d/, so a Current= or
+# InputMethod= there is changed too
 SDDM_CONF_D = Path("/etc/sddm.conf.d/dotfiles.conf")
-SDDM_CONF_D_TEXT = f"# written by the dotfiles' `theme set`\n[Theme]\nCurrent={SDDM_NAME}\n"
 SDDM_CONF = Path("/etc/sddm.conf")
+# sddm-astronaut-theme's setup.sh turns the keyboard on for every greeter
+# here; superseded by SDDM_CONF_D, so it's removed
+SDDM_OLD_KEYBOARD = Path("/etc/sddm.conf.d/virtualkbd.conf")
 # parts of a base theme the greeter doesn't need
 SDDM_BASE_SKIP = shutil.ignore_patterns(".git", "Backgrounds", "Previews", "setup.sh", "README*")
 
@@ -228,20 +231,36 @@ def tree(root: Path) -> dict[str, bytes]:
         return {}
 
 
-def sddm_selected() -> bool:
+def sddm_settings(virtual_keyboard: bool) -> dict[str, str]:
+    return {"Current": SDDM_NAME, "InputMethod": "qtvirtualkeyboard" if virtual_keyboard else ""}
+
+
+def sddm_conf_d_text(virtual_keyboard: bool) -> str:
+    v = sddm_settings(virtual_keyboard)
+    return (f"# written by the dotfiles' `theme set`\n"
+            f"[General]\nInputMethod={v['InputMethod']}\n\n[Theme]\nCurrent={v['Current']}\n")
+
+
+def sddm_selected(virtual_keyboard: bool) -> bool:
+    """Whether sddm's config already picks our greeter, with this input method."""
     try:
-        if SDDM_CONF_D.read_text() != SDDM_CONF_D_TEXT:
+        if SDDM_CONF_D.read_text() != sddm_conf_d_text(virtual_keyboard) or SDDM_OLD_KEYBOARD.exists():
             return False
         conf = SDDM_CONF.read_text().splitlines() if SDDM_CONF.exists() else []
     except OSError:
         return False
-    return all(line.strip() == f"Current={SDDM_NAME}"
-               for line in conf if line.strip().startswith("Current="))
+    for key, value in sddm_settings(virtual_keyboard).items():
+        if any(line.strip() != f"{key}={value}" for line in conf if line.strip().startswith(f"{key}=")):
+            return False
+    return True
 
 
-def install_sddm(sddm_dir: Path, base: Path | None = None) -> None:
+def install_sddm(sddm_dir: Path, base: Path | None = None, virtual_keyboard: bool = False) -> None:
     """Make `sddm_dir` (a theme's _sddm/), laid over `base` if given, the
-    login screen. The next login screen shows it.
+    login screen. The next login screen shows it. `virtual_keyboard` turns
+    on Qt's on-screen keyboard: only for a greeter that places it itself
+    (sddm-astronaut-theme does); in one that doesn't, Qt pops it up as a
+    floating window whenever a field gets focus.
 
     Best effort: the desktop theme still switches if this can't happen (base
     missing, sudo declined, or no terminal for sudo to ask in). Nothing is
@@ -257,7 +276,7 @@ def install_sddm(sddm_dir: Path, base: Path | None = None) -> None:
         if base:
             shutil.copytree(base, stage, ignore=SDDM_BASE_SKIP)
         shutil.copytree(sddm_dir, stage, dirs_exist_ok=True)  # follows symlinks
-        if tree(stage) == tree(SDDM_DEST) and sddm_selected():
+        if tree(stage) == tree(SDDM_DEST) and sddm_selected(virtual_keyboard):
             return
         print("theme: installing the login screen (SDDM), sudo may ask for your password")
         q = lambda p: shlex.quote(str(p))  # noqa: E731
@@ -271,12 +290,15 @@ def install_sddm(sddm_dir: Path, base: Path | None = None) -> None:
             f"rm -rf {q(SDDM_DEST)}",
             f"mv {q(new)} {q(SDDM_DEST)}",
             f"install -Dm644 /dev/stdin {q(SDDM_CONF_D)}",
-            f"[ ! -f {q(SDDM_CONF)} ] || sed -i 's/^Current=.*/Current={SDDM_NAME}/' {q(SDDM_CONF)}",
+            f"rm -f {q(SDDM_OLD_KEYBOARD)}",
+            f"[ ! -f {q(SDDM_CONF)} ] || sed -i "
+            + " ".join(f"-e 's/^{k}=.*/{k}={v}/'" for k, v in sddm_settings(virtual_keyboard).items())
+            + f" {q(SDDM_CONF)}",
         ])
         # no terminal: sudo can't ask, so only go on if it doesn't need to
         sudo = ["sudo"] if os.isatty(0) else ["sudo", "-n"]
         done = subprocess.run([*sudo, "sh", "-c", script, "sh", str(stage)],
-                              input=SDDM_CONF_D_TEXT, text=True)
+                              input=sddm_conf_d_text(virtual_keyboard), text=True)
     if done.returncode != 0:
         print("theme: couldn't install the login screen (SDDM); "
               "run `theme set <name>` in a terminal to retry")
@@ -311,9 +333,11 @@ class BaseTheme(ABC):
 class StowTheme(BaseTheme):
     """BaseTheme implemented with stow: every subdirectory of the theme dir is a
     package. Also writes the herdr config from the theme's herdr.toml and
-    installs its login screen (_sddm/, laid over `sddm_base`)."""
+    installs its login screen (_sddm/, laid over `sddm_base`, with Qt's
+    on-screen keyboard if `sddm_virtual_keyboard`: see install_sddm)."""
 
     sddm_base: Path | None = None
+    sddm_virtual_keyboard: bool = False
 
     @property
     def packages(self) -> list[str]:
@@ -325,7 +349,7 @@ class StowTheme(BaseTheme):
         write_herdr_config(self.dir)
         reload_desktop()
         # no uninstall: the login screen stays until another theme replaces it
-        install_sddm(self.dir / "_sddm", self.sddm_base)
+        install_sddm(self.dir / "_sddm", self.sddm_base, self.sddm_virtual_keyboard)
 
     def uninstall(self) -> None:
         stow(self.dir, self.packages, "-D")

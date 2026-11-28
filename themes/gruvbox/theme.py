@@ -10,6 +10,8 @@ WALLPAPER = Path(__file__).parent / "cever.png"
 
 class Theme(StowTheme):
     sddm_base = SDDM_THEMES / "sddm-astronaut-theme"
+    # astronaut has its own on-screen keyboard toggle
+    sddm_virtual_keyboard = True
 
     def install(self):
         super().install()

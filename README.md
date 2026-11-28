@@ -79,12 +79,15 @@ SDDM is system-wide, so `theme set` installs the theme's `_sddm/` with sudo
 (it asks for your password only when the login screen actually changes; without a
 terminal it skips that step and says so). `_sddm/` is a whole SDDM theme
 (`metadata.desktop`, `Main.qml`, ...). It is copied to `/usr/share/sddm/themes/dotfiles`
-and made the greeter (`/etc/sddm.conf.d/dotfiles.conf`, plus any `Current=` in `/etc/sddm.conf`).
+and made the greeter (`/etc/sddm.conf.d/dotfiles.conf`, plus any `Current=` / `InputMethod=` in `/etc/sddm.conf`;
+astronaut setup.sh's `virtualkbd.conf` is removed).
 Symlinks in it are copied as the files they point to, which lets it reuse the theme's wallpaper, fonts and icons.
 
 - **gruvbox**: only a config (`theme.conf`) and its background, laid over
   [sddm-astronaut-theme](https://github.com/Keyitdev/sddm-astronaut-theme)
   (`sddm_base` in `theme.py`), which must be installed in `/usr/share/sddm/themes/sddm-astronaut-theme`.
+  Its on-screen keyboard toggle needs `sddm_virtual_keyboard = True`. A theme whose QML doesn't place
+  the keyboard leaves it off; otherwise Qt pops it up as a floating window.
 - **windows_95**: its own QML, the "Welcome to Windows" logon dialog.
 
 Test one without logging out: `cp -rL themes/<name>/_sddm /tmp/t` (gruvbox: over a copy
