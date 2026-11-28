@@ -1,6 +1,5 @@
 # windows_95: a gray document window with a navy title-style statusbar
-# Linix95 is crisp at multiples of 12 px; 18 pt = 24 px, 2x
-set font                        "Linix95 18"
+set font                        "W95FA 18"
 
 set notification-error-bg       "#c0c0c0"
 set notification-error-fg       "#800000"

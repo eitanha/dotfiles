@@ -1,5 +1,5 @@
-// CPU / RAM / GPU / TEMP on one button: a label, an LED meter and the
-// value for each. Click for the System Monitor.
+// CPU / RAM / GPU / TEMP on one button: a label, the value and an LED
+// meter for each. Click for the System Monitor.
 
 import QtQuick
 import qs
@@ -27,12 +27,6 @@ WinButton {
             font.pixelSize: Theme.fontSizeSmall
         }
 
-        LedMeter {
-            anchors.verticalCenter: parent.verticalCenter
-            value: stat.meter
-            level: stat.level
-        }
-
         WinText {
             anchors.verticalCenter: parent.verticalCenter
             // fixed width, so the tray doesn't shift as numbers change
@@ -46,6 +40,12 @@ WinButton {
                 font.pixelSize: Theme.fontSize
                 text: "100" + stat.unit
             }
+        }
+
+        LedMeter {
+            anchors.verticalCenter: parent.verticalCenter
+            value: stat.meter
+            level: stat.level
         }
     }
 

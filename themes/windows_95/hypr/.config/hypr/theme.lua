@@ -55,6 +55,81 @@ hl.config({
     },
 })
 
+-------------------
+---- TITLE BARS ---
+-------------------
+
+-- hyprbars, patched for Win95 caption buttons and built by theme.py, which
+-- writes the build's path to this file. Declared here, so Hyprland unloads
+-- it by itself once another theme's theme.lua replaces this one.
+local current = io.open(os.getenv("HOME") .. "/.local/share/dotfiles/hyprbars/current")
+if current then
+    hl.plugin.load(current:read("l"))
+    current:close()
+end
+
+-- The plugin reloads the config once it's loaded: these apply on that pass.
+if hl.plugin.hyprbars then
+    hl.config({
+        plugin = {
+            hyprbars = {
+                -- Win95 caption (scaled up from 18px), navy, white text on the left. W95FA
+                -- has no bold, so the title is regular.
+                bar_height        = 28,
+                bar_color         = "rgba(000080ff)",
+                ["col.text"]      = "rgba(ffffffff)",
+                bar_text_font     = "W95FA",
+                bar_text_size     = 18,
+                bar_text_weight   = "normal",
+                bar_text_align    = "left",
+                bar_padding       = 2,
+                -- a little room between the caption's left edge and the title
+                bar_title_padding = 4,
+                bar_button_padding = 2,
+                bar_buttons_alignment = "right",
+                -- the patch's raised 3D frame, around window and caption
+                -- (Win95's is 4px; this is the 1.5x the caption is drawn at)
+                win95_frame = 6,
+                -- Hyprland's flat border is off (below): if it were on, it
+                -- would go between the caption and the frame
+                bar_part_of_window         = true,
+                bar_precedence_over_border = true,
+                on_double_click = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']],
+            },
+        },
+    })
+
+    -- the 3D frame replaces the flat border (which stays the fallback when
+    -- the plugin isn't loaded)
+    hl.config({ general = { border_size = 0 } })
+
+    -- right to left. "win95:*" icons are the patch's square 3D buttons:
+    -- bg_color is the button face, fg_color the glyph.
+    local function button(icon, action)
+        hl.plugin.hyprbars.add_button({
+            bg_color = "rgb(c0c0c0)",
+            fg_color = "rgb(000000)",
+            size     = 24,
+            icon     = icon,
+            action   = action,
+        })
+    end
+    button("win95:close",    [[hyprctl dispatch 'hl.dsp.window.close()']])
+    -- the square toggles floating (double-clicking the caption maximizes)
+    button("win95:maximize", [[hyprctl dispatch 'hl.dsp.window.float({ action = "toggle" })']])
+    -- Hyprland has no minimize: park it where the taskbar's task buttons
+    -- look for minimized windows (quickshell services/Windows.qml)
+    button("win95:minimize", [[hyprctl dispatch 'hl.dsp.window.move({ workspace = "special:minimized", follow = false })']])
+
+    -- an unfocused window's caption goes gray, its text light gray
+    hl.window_rule({
+        name  = "win95-inactive-caption",
+        match = { focus = false },
+        ["hyprbars:bar_color"]   = "rgb(808080)",
+        ["hyprbars:title_color"] = "rgb(c0c0c0)",
+    })
+end
+
 -- tabbed groups: navy for the active tab, shadow gray otherwise
 hl.config({
     group = {

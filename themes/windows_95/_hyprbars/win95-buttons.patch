@@ -1,0 +1,491 @@
+diff --git a/hyprbars/barDeco.cpp b/hyprbars/barDeco.cpp
+index 218b809..7f7390f 100644
+--- a/hyprbars/barDeco.cpp
++++ b/hyprbars/barDeco.cpp
+@@ -29,6 +29,10 @@
+ #include "globals.hpp"
+ #include "BarPassElement.hpp"
+ 
++#include <cmath>
++#include <string_view>
++#include <vector>
++
+ #include <climits>
+ 
+ using namespace Render::GL;
+@@ -368,7 +372,8 @@ void CHyprBar::renderBarTitle(const Vector2D& bufferSize, const float scale) {
+     const int  scaledSize        = std::round(SIZE * scale);
+     const auto scaledButtonsSize = buttonSizes * scale;
+     const auto scaledBarPadding  = BARPADDING * scale;
+-    const int  paddingTotal      = scaledBarPadding * 2 + scaledButtonsSize + (ALIGN != "left" ? scaledButtonsSize : 0);
++    const auto scaledTitlePad    = (ALIGN == "left" ? g_pGlobalState->config.barTitlePadding->value() : 0) * scale;
++    const int  paddingTotal      = scaledBarPadding * 2 + scaledTitlePad + scaledButtonsSize + (ALIGN != "left" ? scaledButtonsSize : 0);
+     const int  maxWidth          = std::clamp(sc<int>(bufferSize.x - paddingTotal), 0, INT_MAX);
+ 
+     if (m_szLastTitle.empty() || maxWidth < 1) {
+@@ -396,6 +401,102 @@ size_t CHyprBar::getVisibleButtonCount(Config::INTEGER barButtonPadding, Config:
+     return count;
+ }
+ 
++// Win95 caption buttons. A button whose icon is "win95:close", "win95:maximize"
++// or "win95:minimize" is drawn as a square raised 3D button (bg_color is its
++// face) with that pixel glyph (fg_color) instead of a round button with a
++// text icon. Glyphs are in button pixels ('#' = ink), centered in the button.
++struct SWin95Glyph {
++    std::string_view              name;
++    std::vector<std::string_view> rows;
++};
++
++static const std::vector<SWin95Glyph> WIN95_GLYPHS = {
++    {"win95:close",
++     {
++         "##....##",
++         ".##..##.",
++         "..####..",
++         "...##...",
++         "..####..",
++         ".##..##.",
++         "##....##",
++     }},
++    {"win95:maximize",
++     {
++         "#########",
++         "#########",
++         "#.......#",
++         "#.......#",
++         "#.......#",
++         "#.......#",
++         "#.......#",
++         "#.......#",
++         "#########",
++     }},
++    {"win95:minimize",
++     {
++         "......",
++         "......",
++         "......",
++         "......",
++         "......",
++         "......",
++         "######",
++         "######",
++     }},
++};
++
++static const SWin95Glyph* win95Glyph(const std::string& icon) {
++    for (const auto& g : WIN95_GLYPHS) {
++        if (g.name == icon)
++            return &g;
++    }
++    return nullptr;
++}
++
++static void renderWin95Button(Render::CRenderContext& ctx, const CBox& box, const SHyprButton& button, const SWin95Glyph& glyph, const float scale, const float a) {
++    // one button pixel, in monitor pixels: Win95's buttons are ~14px, so a
++    // bigger button is drawn at a whole multiple (24px+ = 2x, 36px+ = 3x...)
++    const double DEVPX = std::max(1.0, std::round(double{scale}));
++    const double P     = DEVPX * std::max(1.0, std::floor(box.w / DEVPX / 12.0));
++
++    auto         rect = [&](double x, double y, double w, double h, CHyprColor col) {
++        if (w <= 0 || h <= 0)
++            return;
++        col.a *= a;
++        g_pHyprOpenGL->renderRect(ctx, CBox{x, y, w, h}.round(), col, {});
++    };
++
++    // raised bevel: white top/left, black bottom/right, gray inner bottom/right
++    rect(box.x, box.y, box.w, box.h, CHyprColor(0xFF000000));
++    rect(box.x, box.y, box.w - P, box.h - P, CHyprColor(0xFFFFFFFF));
++    rect(box.x + P, box.y + P, box.w - 2 * P, box.h - 2 * P, CHyprColor(0xFF808080));
++    rect(box.x + P, box.y + P, box.w - 3 * P, box.h - 3 * P, button.bgcol);
++
++    const int  SIZE = std::round(box.w / P);
++    const int  GW   = glyph.rows.empty() ? 0 : glyph.rows[0].size();
++    const int  GH   = glyph.rows.size();
++    const auto INK  = button.userfg ? button.fgcol : CHyprColor(0xFF000000);
++    const auto X0   = box.x + std::floor((SIZE - GW) / 2.0) * P;
++    const auto Y0   = box.y + std::floor((SIZE - GH) / 2.0) * P;
++
++    for (int row = 0; row < GH; ++row) {
++        const auto& line = glyph.rows[row];
++        // one rect per run of ink in the row
++        for (size_t col = 0; col < line.size();) {
++            if (line[col] != '#') {
++                ++col;
++                continue;
++            }
++            size_t end = col;
++            while (end < line.size() && line[end] == '#')
++                ++end;
++            rect(X0 + col * P, Y0 + row * P, (end - col) * P, P, INK);
++            col = end;
++        }
++    }
++}
++
+ void CHyprBar::renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a) {
+     if (g_pGlobalState->config.buttonsOnHover->value() && !m_bBarHovered)
+         return;
+@@ -429,7 +530,10 @@ void CHyprBar::renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const
+                           scaledButtonSize};
+         buttonBox.round();
+ 
+-        g_pHyprOpenGL->renderRect(ctx, buttonBox, color, {.round = sc<int>(std::round(scaledButtonSize / 2.0)), .roundingPower = 2.F});
++        if (const auto* glyph = win95Glyph(button.icon))
++            renderWin95Button(ctx, buttonBox, button, *glyph, scale, a);
++        else
++            g_pHyprOpenGL->renderRect(ctx, buttonBox, color, {.round = sc<int>(std::round(scaledButtonSize / 2.0)), .roundingPower = 2.F});
+ 
+         offset += scaledButtonsPad + scaledButtonSize;
+     }
+@@ -463,7 +567,9 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
+         bool       hovering   = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + button.size);
+         noScaleOffset += BARBUTTONPADDING + button.size;
+ 
+-        const bool NEEDICON = !button.icon.empty() &&
++        // win95 buttons draw their glyph in renderBarButtons: no text icon
++        const bool GLYPH    = win95Glyph(button.icon) != nullptr;
++        const bool NEEDICON = !GLYPH && !button.icon.empty() &&
+             (!button.iconTex || button.iconTex->m_texID == 0 || !button.m_fIconScale.has_value() || std::abs(button.m_fIconScale.value_or(0.F) - scale) > 1e-6);
+         if (NEEDICON) {
+             // render icon
+@@ -474,16 +580,17 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
+             button.m_fIconScale = scale;
+         }
+ 
+-        if (!button.iconTex || button.iconTex->m_texID == 0)
+-            continue;
+-
+-        const auto iconX = barBox->x + (BUTTONSRIGHT ? barBox->width - offset - scaledButtonSize / 2.0 : offset + scaledButtonSize / 2.0) - button.iconTex->m_size.x / 2.0;
+-        const auto iconY = barBox->y + barBox->height / 2.0 - button.iconTex->m_size.y / 2.0;
+-        CBox       pos   = {iconX, iconY, button.iconTex->m_size.x, button.iconTex->m_size.y};
+-        pos.round(); // snap to whole pixels, otherwise the icon is sampled at a half-pixel offset and blurs
++        // a button without a texture still takes its place in the row and
++        // tracks its hover state, so later buttons' icons stay aligned
++        if (!GLYPH && button.iconTex && button.iconTex->m_texID != 0) {
++            const auto iconX = barBox->x + (BUTTONSRIGHT ? barBox->width - offset - scaledButtonSize / 2.0 : offset + scaledButtonSize / 2.0) - button.iconTex->m_size.x / 2.0;
++            const auto iconY = barBox->y + barBox->height / 2.0 - button.iconTex->m_size.y / 2.0;
++            CBox       pos   = {iconX, iconY, button.iconTex->m_size.x, button.iconTex->m_size.y};
++            pos.round(); // snap to whole pixels, otherwise the icon is sampled at a half-pixel offset and blurs
+ 
+-        if (!ICONONHOVER || (ICONONHOVER && m_iButtonHoverState > 0))
+-            g_pHyprOpenGL->renderTexture(ctx, button.iconTex, pos, {.a = a});
++            if (!ICONONHOVER || (ICONONHOVER && m_iButtonHoverState > 0))
++                g_pHyprOpenGL->renderTexture(ctx, button.iconTex, pos, {.a = a});
++        }
+         offset += scaledButtonsPad + scaledButtonSize;
+ 
+         bool currentBit = (m_iButtonHoverState & (1 << i)) != 0;
+@@ -645,7 +752,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
+         const auto scaledBorderSize  = PWINDOW->presentation().borderSize() * pMonitor->m_scale;
+         const auto scaledButtonsSize = buttonSizes * pMonitor->m_scale;
+         const auto scaledBarPadding  = BARPADDING * pMonitor->m_scale;
+-        const auto xOffset           = ALIGN == "left" ? std::round(scaledBarPadding + (BUTTONSRIGHT ? 0 : scaledButtonsSize)) :
++        const auto scaledTitlePad    = g_pGlobalState->config.barTitlePadding->value() * pMonitor->m_scale;
++        const auto xOffset           = ALIGN == "left" ? std::round(scaledBarPadding + scaledTitlePad + (BUTTONSRIGHT ? 0 : scaledButtonsSize)) :
+                                                          std::round(((BARBUF.x - scaledBorderSize) / 2.0 - m_pTextTex->m_size.x / 2.0));
+         const auto yOffset           = std::round((BARBUF.y - m_pTextTex->m_size.y) / 2.0);
+         CBox       titleBox          = {textBox.x + xOffset, textBox.y + yOffset, m_pTextTex->m_size.x, m_pTextTex->m_size.y};
+diff --git a/hyprbars/globals.hpp b/hyprbars/globals.hpp
+index 2911644..f9cd212 100644
+--- a/hyprbars/globals.hpp
++++ b/hyprbars/globals.hpp
+@@ -39,6 +39,8 @@ struct SGlobalState {
+         SP<Config::Values::CFontWeightValue> barTextWeight;
+         SP<Config::Values::CIntValue>        barPadding;
+         SP<Config::Values::CIntValue>        barButtonPadding;
++        SP<Config::Values::CIntValue>        barTitlePadding; // extra space left of a left-aligned title
++        SP<Config::Values::CIntValue>        win95Frame;      // Win95 3D frame width, 0 = off
+         SP<Config::Values::CBoolValue>       barBlur, barTitleEnabled, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover, buttonsOnHover;
+         SP<Config::Values::CStringValue>     barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick;
+     } config;
+diff --git a/hyprbars/main.cpp b/hyprbars/main.cpp
+index 3d88b57..41b1700 100644
+--- a/hyprbars/main.cpp
++++ b/hyprbars/main.cpp
+@@ -18,6 +18,7 @@
+ #include <algorithm>
+ 
+ #include "barDeco.hpp"
++#include "win95Frame.hpp"
+ #include "globals.hpp"
+ 
+ extern "C" {
+@@ -31,6 +32,9 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
+ }
+ 
+ static void onNewWindow(PHLWINDOW window) {
++    if (std::ranges::none_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "Win95Frame"; }))
++        HyprlandAPI::addWindowDecoration(PHANDLE, window, Hyprutils::Memory::makeShared<CWin95Frame>(window));
++
+     if (true) {
+         if (std::ranges::any_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "Hyprbar"; }))
+             return;
+@@ -53,6 +57,14 @@ static void onConfigReloaded() {
+ 
+         b->onConfigReloaded();
+     }
++
++    // win95_frame may have changed: let the frames resize
++    for (auto& w : Desktop::windowState()->windows()) {
++        for (auto& d : w->presentation().decorations()) {
++            if (d->getDisplayName() == "Win95Frame")
++                d->updateWindow(w);
++        }
++    }
+ }
+ 
+ static void onUpdateWindowRules(PHLWINDOW window) {
+@@ -191,6 +203,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+     g_pGlobalState->config.barButtonsAlignment = makeShared<Config::Values::CStringValue>("plugin:hyprbars:bar_buttons_alignment", "Alignment of the bar buttons", "right");
+     g_pGlobalState->config.barPadding          = makeShared<Config::Values::CIntValue>("plugin:hyprbars:bar_padding", "Padding of the bar", 7);
+     g_pGlobalState->config.barButtonPadding    = makeShared<Config::Values::CIntValue>("plugin:hyprbars:bar_button_padding", "Padding of the bar buttons", 5);
++    g_pGlobalState->config.barTitlePadding     = makeShared<Config::Values::CIntValue>("plugin:hyprbars:bar_title_padding", "Extra space left of a left-aligned title", 0);
++    g_pGlobalState->config.win95Frame          = makeShared<Config::Values::CIntValue>("plugin:hyprbars:win95_frame", "Width of a Win95 3D window frame, 0 = off", 0);
+     g_pGlobalState->config.enabled             = makeShared<Config::Values::CBoolValue>("plugin:hyprbars:enabled", "Whether bars are enabled", true);
+     g_pGlobalState->config.iconOnHover         = makeShared<Config::Values::CBoolValue>("plugin:hyprbars:icon_on_hover", "Whether to use an icon on hover of the buttons", false);
+     g_pGlobalState->config.buttonsOnHover      = makeShared<Config::Values::CBoolValue>(
+@@ -212,6 +226,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barButtonsAlignment);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barPadding);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barButtonPadding);
++    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barTitlePadding);
++    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.win95Frame);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.enabled);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.iconOnHover);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.buttonsOnHover);
+@@ -241,6 +257,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
+         m->m_scheduledRecalc = true;
+ 
+     g_pHyprRenderer->context().m_pass.removeAllOfType("CBarPassElement");
++    g_pHyprRenderer->context().m_pass.removeAllOfType("CWin95FramePassElement");
+ 
+     Desktop::Rule::windowEffects()->unregisterEffect(g_pGlobalState->barColorRuleIdx);
+     Desktop::Rule::windowEffects()->unregisterEffect(g_pGlobalState->titleColorRuleIdx);
+diff --git a/hyprbars/win95Frame.cpp b/hyprbars/win95Frame.cpp
+new file mode 100644
+index 0000000..8787f56
+--- /dev/null
++++ b/hyprbars/win95Frame.cpp
+@@ -0,0 +1,149 @@
++#include "win95Frame.hpp"
++
++#include <hyprland/src/Compositor.hpp>
++#include <hyprland/src/desktop/view/window/Window.hpp>
++#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
++#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
++#include <hyprland/src/render/OpenGL.hpp>
++#include <hyprland/src/render/Renderer.hpp>
++#include <hyprland/src/render/WindowRenderPresentation.hpp>
++
++#include <cmath>
++
++#include "globals.hpp"
++
++using namespace Render::GL;
++
++// below the bar (10005) and Hyprland's border (10000): the frame goes around both
++constexpr int FRAME_PRIORITY = 9000;
++constexpr auto ALL_EDGES     = DECORATION_EDGE_TOP | DECORATION_EDGE_BOTTOM | DECORATION_EDGE_LEFT | DECORATION_EDGE_RIGHT;
++
++CWin95Frame::CWin95Frame(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow), m_window(pWindow) {
++    ;
++}
++
++int CWin95Frame::width() {
++    const auto PWINDOW = m_window.lock();
++    if (!PWINDOW || !validMapped(PWINDOW))
++        return 0;
++
++    if ((PWINDOW->m_workspace && Fullscreen::controller()->getFullscreenModes(PWINDOW).internal == Fullscreen::FSMODE_FULLSCREEN) ||
++        !PWINDOW->m_ruleApplicator->decorate().valueOrDefault())
++        return 0;
++
++    return std::max<int>(0, g_pGlobalState->config.win95Frame->value());
++}
++
++SDecorationPositioningInfo CWin95Frame::getPositioningInfo() {
++    const int                  W = width();
++
++    SDecorationPositioningInfo info;
++    info.priority       = FRAME_PRIORITY;
++    info.policy         = DECORATION_POSITION_STICKY;
++    info.desiredExtents = {{W, W}, {W, W}};
++    info.reserved       = true;
++    info.edges          = ALL_EDGES;
++    m_lastWidth         = W;
++    return info;
++}
++
++void CWin95Frame::onPositioningReply(const SDecorationPositioningReply& reply) {
++    m_assignedGeometry = reply.assignedGeometry;
++}
++
++CBox CWin95Frame::assignedBoxGlobal(const Vector2D& workspaceOffset) {
++    CBox box = m_assignedGeometry;
++    box.translate(g_pDecorationPositioner->getEdgeDefinedPoint(ALL_EDGES, m_window.lock()));
++    return box.translate(workspaceOffset);
++}
++
++void CWin95Frame::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float const& a, const Render::SWindowRenderPresentation& presentation) {
++    const int W = width();
++    if (W <= 0 || W != m_lastWidth)
++        return;
++
++    CBox box = assignedBoxGlobal(presentation.workspaceOffset).translate(-pMonitor->m_position + presentation.floatingOffset);
++    if (box.w <= 2 * W || box.h <= 2 * W)
++        return;
++
++    Render::IHyprRenderer::addPassElement(ctx, makeUnique<CWin95FramePassElement>(CWin95FramePassElement::SData{box, W, a}));
++}
++
++eDecorationType CWin95Frame::getDecorationType() {
++    return DECORATION_CUSTOM;
++}
++
++void CWin95Frame::updateWindow(PHLWINDOW) {
++    // fullscreen, a decorate rule or the config changed the width
++    if (width() != m_lastWidth)
++        g_pDecorationPositioner->repositionDeco(this);
++    damageEntire();
++}
++
++void CWin95Frame::damageEntire() {
++    const auto PWINDOW = m_window.lock();
++    if (!PWINDOW || !validMapped(PWINDOW))
++        return;
++
++    g_pHyprRenderer->damageBox(assignedBoxGlobal(PWINDOW->presentation().renderPresentation().workspaceOffset).expand(2));
++}
++
++eDecorationLayer CWin95Frame::getDecorationLayer() {
++    return DECORATION_LAYER_OVER;
++}
++
++uint64_t CWin95Frame::getDecorationFlags() {
++    return DECORATION_PART_OF_MAIN_WINDOW;
++}
++
++std::string CWin95Frame::getDisplayName() {
++    return "Win95Frame";
++}
++
++CWin95FramePassElement::CWin95FramePassElement(const SData& data) : m_data(data) {
++    ;
++}
++
++// Win95's raised window frame, from the outside in:
++//   light gray / black      (top-left / bottom-right)
++//   white      / dark gray
++//   face gray for the rest
++// The bottom and right lines run the full length, so they own the
++// bottom-left and top-right corners, as in Win95.
++std::vector<UP<IPassElement>> CWin95FramePassElement::draw(Render::CRenderContext& ctx) {
++    const auto   PMONITOR = ctx.m_data.pMonitor.lock();
++    const double SCALE    = PMONITOR ? PMONITOR->m_scale : 1.0;
++
++    CBox         outer = m_data.box.copy().scale(SCALE).round();
++    // one bevel line: a quarter of the frame, whole device pixels
++    const double U    = std::max(1.0, std::round(m_data.width * SCALE / 4.0));
++    const double FULL = std::round(m_data.width * SCALE);
++
++    auto         rect = [&](double x, double y, double w, double h, CHyprColor col) {
++        if (w <= 0 || h <= 0)
++            return;
++        col.a *= m_data.a;
++        g_pHyprOpenGL->renderRect(ctx, CBox{x, y, w, h}, col, {});
++    };
++
++    const CHyprColor FACE(0xFFC0C0C0), LIGHT(0xFFC0C0C0), WHITE(0xFFFFFFFF), SHADOW(0xFF808080), DARK(0xFF000000);
++
++    // face: the whole ring
++    rect(outer.x, outer.y, outer.w, FULL, FACE);
++    rect(outer.x, outer.y + outer.h - FULL, outer.w, FULL, FACE);
++    rect(outer.x, outer.y + FULL, FULL, outer.h - 2 * FULL, FACE);
++    rect(outer.x + outer.w - FULL, outer.y + FULL, FULL, outer.h - 2 * FULL, FACE);
++
++    auto bevel = [&](double inset, CHyprColor tl, CHyprColor br) {
++        const double X = outer.x + inset, Y = outer.y + inset, W = outer.w - 2 * inset, H = outer.h - 2 * inset;
++        rect(X, Y, W, U, tl);         // top
++        rect(X, Y, U, H, tl);         // left
++        rect(X, Y + H - U, W, U, br); // bottom
++        rect(X + W - U, Y, U, H, br); // right
++    };
++    bevel(0, LIGHT, DARK);
++    if (FULL >= 2 * U)
++        bevel(U, WHITE, SHADOW);
++
++    return {};
++}
+diff --git a/hyprbars/win95Frame.hpp b/hyprbars/win95Frame.hpp
+new file mode 100644
+index 0000000..10bb416
+--- /dev/null
++++ b/hyprbars/win95Frame.hpp
+@@ -0,0 +1,66 @@
++#pragma once
++
++// A Win95 window frame: a raised 3D bevel around the window and its bar, in
++// place of Hyprland's flat border. Enabled by plugin:hyprbars:win95_frame
++// (its width in px, 0 = off).
++
++#include <hyprland/src/render/decorations/IHyprWindowDecoration.hpp>
++#include <hyprland/src/render/pass/PassElement.hpp>
++
++class CWin95Frame : public IHyprWindowDecoration {
++  public:
++    CWin95Frame(PHLWINDOW);
++    virtual ~CWin95Frame() = default;
++
++    virtual SDecorationPositioningInfo getPositioningInfo() override;
++    virtual void                       onPositioningReply(const SDecorationPositioningReply& reply) override;
++    virtual void                       draw(Render::CRenderContext& ctx, PHLMONITOR, float const& a, const Render::SWindowRenderPresentation& presentation) override;
++    virtual eDecorationType            getDecorationType() override;
++    virtual void                       updateWindow(PHLWINDOW) override;
++    virtual void                       damageEntire() override;
++    virtual eDecorationLayer           getDecorationLayer() override;
++    virtual uint64_t                   getDecorationFlags() override;
++    virtual std::string                getDisplayName() override;
++
++    // the configured width, or 0 when this window shouldn't have a frame
++    int width();
++
++  private:
++    PHLWINDOWREF m_window;
++    CBox         m_assignedGeometry = {0};
++    int          m_lastWidth        = -1;
++
++    CBox         assignedBoxGlobal(const Vector2D& workspaceOffset);
++};
++
++class CWin95FramePassElement : public IPassElement {
++  public:
++    struct SData {
++        CBox  box;       // the frame's outer box, monitor-local logical px
++        int   width = 0; // frame width, logical px
++        float a     = 1.F;
++    };
++
++    CWin95FramePassElement(const SData& data);
++    virtual ~CWin95FramePassElement() = default;
++
++    virtual std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override;
++    virtual bool                          needsLiveBlur(Render::CRenderContext&) override {
++        return false;
++    }
++    virtual bool needsPrecomputeBlur(Render::CRenderContext&) override {
++        return false;
++    }
++    virtual std::optional<CBox> boundingBox(Render::CRenderContext&) override {
++        return m_data.box;
++    }
++    virtual const char* passName() override {
++        return "CWin95FramePassElement";
++    }
++    virtual ePassElementType type() override {
++        return EK_CUSTOM;
++    }
++
++  private:
++    SData m_data;
++};

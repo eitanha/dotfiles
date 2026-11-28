@@ -1,8 +1,11 @@
 """windows_95: stow packages + the quickshell taskbar, wallpaper, fonts,
-Chicago95 icons/cursor and (when hyprpm has it) hyprbars title bars."""
+Chicago95 icons/cursor and hyprbars title bars."""
 
+import hashlib
 import json
+import shutil
 import subprocess
+from pathlib import Path
 
 from dotfiles import HOME, STATE, StowTheme, have, in_hyprland, kill, run, spawn
 
@@ -19,6 +22,23 @@ GSETTINGS = {
 }
 SAVED = STATE.parent / "windows_95-gsettings.json"
 
+# Title bars: hyprbars from hyprland-plugins, with _hyprbars/win95-buttons.patch
+# (square 3D caption buttons with Win95's pixel glyphs). Built here against the
+# installed Hyprland's headers, no hyprpm. theme.lua loads the .so with
+# hl.plugin.load, so Hyprland unloads it by itself when another theme's
+# theme.lua replaces ours. Bump PLUGINS_COMMIT when a Hyprland update breaks
+# the build (hyprland-plugins' hyprpm.toml pins one per Hyprland release).
+PLUGINS_REPO = "https://github.com/hyprwm/hyprland-plugins"
+PLUGINS_COMMIT = "2e03a09a92ba8b0adcd2840a69d84ffc2174b886"
+# bump when build_hyprbars() changes how it builds, to force a rebuild
+BUILD_REV = 2
+PATCH = Path(__file__).parent / "_hyprbars/win95-buttons.patch"
+HYPRBARS_SRC = HOME / ".cache/dotfiles/hyprland-plugins"
+# builds are hyprbars-<hash>.so (Hyprland won't reload a path it already has
+# loaded, so a rebuild needs a new one); CURRENT holds the path for theme.lua
+HYPRBARS_DIR = HOME / ".local/share/dotfiles/hyprbars"
+HYPRBARS_CURRENT = HYPRBARS_DIR / "current"  # path also in theme.lua
+
 
 def gsettings(*args: str) -> str:
     if not have("gsettings"):
@@ -33,10 +53,61 @@ def set_cursor(name: str) -> None:
         subprocess.run(["hyprctl", "setcursor", name, CURSOR_SIZE], capture_output=True)
 
 
-def hyprpm(*args: str) -> bool:
-    if not (have("hyprpm") and in_hyprland()):
+def hyprbars_build_id() -> str:
+    """Hash of what a build depends on: the Hyprland headers, the source, the patch."""
+    version = subprocess.run(["pkg-config", "--modversion", "hyprland"],
+                             capture_output=True, text=True).stdout.strip()
+    deps = f"{version} {PLUGINS_COMMIT} {BUILD_REV} ".encode() + PATCH.read_bytes()
+    return hashlib.sha256(deps).hexdigest()[:12]
+
+
+def build_hyprbars() -> bool:
+    """Build the patched hyprbars for this Hyprland (once) and point
+    HYPRBARS_CURRENT at it. False (and no title bars) if it can't be built."""
+    missing = [p for p in ("git", "cmake", "pkg-config") if not have(p)]
+    if missing:
+        print(f"windows_95: no title bars, missing {', '.join(missing)}")
         return False
-    return subprocess.run(["hyprpm", *args], capture_output=True).returncode == 0
+    so = HYPRBARS_DIR / f"hyprbars-{hyprbars_build_id()}.so"
+
+    if not so.exists():
+        print("windows_95: building hyprbars (title bars)...")
+        src = str(HYPRBARS_SRC)
+        # outside the source tree: hyprbars' CMakeLists globs *.cpp recursively,
+        # so a build dir inside it would link CMake's own probe files into the .so
+        build = f"{src}/build-hyprbars"
+        try:
+            if not (HYPRBARS_SRC / ".git").exists():
+                HYPRBARS_SRC.parent.mkdir(parents=True, exist_ok=True)
+                run("git", "clone", "-q", PLUGINS_REPO, src)
+            if subprocess.run(["git", "-C", src, "cat-file", "-e", PLUGINS_COMMIT + "^{commit}"],
+                              capture_output=True).returncode != 0:
+                run("git", "-C", src, "fetch", "-q", "origin")
+            run("git", "-C", src, "checkout", "-q", "--force", PLUGINS_COMMIT)
+            run("git", "-C", src, "clean", "-q", "-fdx", "hyprbars")
+            shutil.rmtree(build, ignore_errors=True)
+            run("git", "-C", src, "apply", str(PATCH))
+            run("cmake", "-S", f"{src}/hyprbars", "-B", build, "-DCMAKE_BUILD_TYPE=Release")
+            run("cmake", "--build", build, "-j")
+        except subprocess.CalledProcessError as e:
+            print(f"windows_95: hyprbars build failed ({e}), no title bars")
+            return False
+        HYPRBARS_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = so.with_suffix(".tmp")
+        tmp.write_bytes(Path(build, "libhyprbars.so").read_bytes())
+        tmp.replace(so)
+
+    HYPRBARS_CURRENT.write_text(str(so))
+    # older builds: unload before the reload in super().install() loads `so`.
+    # Letting the reload swap one hyprbars for another in a single pass crashed
+    # Hyprland (a call into the unloaded .so). Deleting after is safe: the
+    # mapping outlives the file.
+    for old in HYPRBARS_DIR.glob("hyprbars-*.so"):
+        if old != so:
+            if in_hyprland():
+                subprocess.run(["hyprctl", "plugin", "unload", str(old)], capture_output=True)
+            old.unlink()
+    return True
 
 
 class Theme(StowTheme):
@@ -45,12 +116,11 @@ class Theme(StowTheme):
         # folding all of ~/.local/share/{fonts,icons} into the repo
         for shared in ("fonts", "icons"):
             (HOME / ".local/share" / shared).mkdir(parents=True, exist_ok=True)
+        # before super().install(): its `hyprctl reload` loads the plugin
+        build_hyprbars()
         super().install()
         if have("fc-cache"):
             run("fc-cache", "-f", check=False)  # pick up the stowed fonts/
-
-        if not (hyprpm("enable", "hyprbars") and hyprpm("reload", "-n")):
-            print("windows_95: hyprbars unavailable (see themes/windows_95/README.md), no title bars")
 
         if have("gsettings"):
             if not SAVED.exists():  # a re-install must not save our own values
@@ -68,8 +138,8 @@ class Theme(StowTheme):
             spawn(f"waypaper --wallpaper {WALLPAPER}")
 
     def uninstall(self):
+        # (hyprbars unloads itself: the next theme's theme.lua doesn't load it)
         kill("quickshell")
-        hyprpm("disable", "hyprbars")
         if SAVED.exists():
             saved = json.loads(SAVED.read_text())
             for key, value in saved.items():
