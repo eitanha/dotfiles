@@ -3,5 +3,6 @@
     "type": "command",
     "command": "~/.claude/statusline.sh"
   },
-  "theme": "dark-ansi"
+  "theme": "dark-ansi",
+  "remoteControlAtStartup": true
 }
