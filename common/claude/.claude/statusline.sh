@@ -60,12 +60,37 @@ if branch=$(git -C "$cwd" --no-optional-locks branch --show-current 2>/dev/null)
 fi
 
 # --- Render ----------------------------------------------------------------------
-# Segments are "bg|fg|bold|text". L/R hold colored output; Lw/Rw plain text for width.
+# Segments are "bg|fg|bold|text". Model, cost and context are never cut; when the
+# line is too wide the directory is shortened (keeping its tail) or dropped first,
+# then the git segment.
+cols=${COLUMNS:-0}
+(( cols > 0 )) || cols=$(stty size </dev/tty 2>/dev/null | cut -d' ' -f2)
+(( cols > 0 )) || cols=0
+
+right_segs=("$SL_SEG_BG|$SL_SEG_FG|0|$cost" "$Z|$SL_ACCENT_FG|1|$ctx")
+Rw=0; for seg in "${right_segs[@]}"; do t=${seg##*|}; (( Rw += ${#t} + 3 )); done
+
+if (( cols > 0 )); then
+  # room left for git + directory once model, cost, context and a 1-char gap fit
+  avail=$(( cols - 4 - (${#model} + 3) - Rw - 1 ))
+  git_w=0; [[ -n $git_text ]] && git_w=$(( ${#git_text} + 3 ))
+  dir_room=$(( avail - git_w - 2 ))  # " dir "
+  if (( ${#dir} > dir_room )); then
+    if (( dir_room >= 4 )); then dir="…${dir: -$(( dir_room - 1 ))}"
+    else
+      dir=""
+      if [[ -n $git_text ]] && (( git_w > avail )); then
+        if (( avail - 3 >= 4 )); then git_text="${git_text:0:$(( avail - 4 ))}…"
+        else git_text=""; fi
+      fi
+    fi
+  fi
+fi
+
 left_segs=("$M|$SL_ACCENT_FG|1|$model")
 [[ -n $git_text ]] && left_segs+=("$SL_SEG_BG|$SL_SEG_FG|0|$git_text")
-right_segs=("$SL_SEG_BG|$SL_SEG_FG|0|$cost" "$Z|$SL_ACCENT_FG|1|$ctx")
 
-L="" Lw="" R="" Rw=""
+L="" Lw="" R=""
 for i in "${!left_segs[@]}"; do
   IFS='|' read -r bg fg bold text <<<"${left_segs[i]}"
   next=$SL_BAR_BG; (( i + 1 < ${#left_segs[@]} )) && next=${left_segs[i+1]%%|*}
@@ -73,20 +98,19 @@ for i in "${!left_segs[@]}"; do
   L+="${E}[48;2;${bg}m${E}[38;2;${fg}m${b} ${text} ${E}[22m${E}[48;2;${next}m${E}[38;2;${bg}m${SEP_L}"
   Lw+=" ${text} ${SEP_L}"
 done
-L+="${E}[38;2;${SL_BAR_FG}m ${dir} "; Lw+=" ${dir} "
+[[ -n $dir ]] && { L+="${E}[38;2;${SL_BAR_FG}m ${dir} "; Lw+=" ${dir} "; }
 
 prev=$SL_BAR_BG
 for seg in "${right_segs[@]}"; do
   IFS='|' read -r bg fg bold text <<<"$seg"
   b=""; (( bold )) && b="${E}[1m"
   R+="${E}[48;2;${prev}m${E}[38;2;${bg}m${SEP_R}${E}[48;2;${bg}m${E}[38;2;${fg}m${b} ${text} ${E}[22m"
-  Rw+="${SEP_R} ${text} "
   prev=$bg
 done
 
 # Fill the middle with section C's background so the bar spans the width.
 pad=1
-(( ${COLUMNS:-0} - 4 - ${#Lw} - ${#Rw} > 1 )) && pad=$(( COLUMNS - 4 - ${#Lw} - ${#Rw} ))
+(( cols - 4 - ${#Lw} - Rw > 1 )) && pad=$(( cols - 4 - ${#Lw} - Rw ))
 printf -v space '%*s' "$pad" ''
 
 printf '%s%s%s%s%s[0m\n' "$L" "${E}[48;2;${SL_BAR_BG}m" "$space" "$R" "$E"
