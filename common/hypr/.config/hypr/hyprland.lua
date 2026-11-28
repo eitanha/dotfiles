@@ -268,8 +268,8 @@ hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(mainMod .. " + W", hl.dsp.group.toggle())
 hl.bind(mainMod .. " + S", hl.dsp.group.toggle())
 
--- floating (was: $mod+Shift+space toggle; $mod+space is now the theme's launcher)
-hl.bind(mainMod .. " + SHIFT + space", hl.dsp.window.float({ action = "toggle" }))
+-- floating (was: $mod+Shift+space toggle in i3; $mod+space is now the theme's launcher)
+hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.float({ action = "toggle" }))
 
 -- workspaces (was: plain = switch, Shift = move+follow, Ctrl = same, kept for muscle memory)
 for i = 1, 10 do
