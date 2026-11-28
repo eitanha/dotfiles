@@ -69,11 +69,7 @@ PanelWindow {
             id: titleBar
             width: parent.width
             height: 14 * Theme.u
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.titleActive }
-                GradientStop { position: 1; color: Theme.titleActiveEnd }
-            }
+            color: Theme.titleActive
 
             Row {
                 anchors.left: parent.left

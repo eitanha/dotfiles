@@ -17,8 +17,7 @@ Singleton {
     readonly property color textDisabled: "#808080"
     readonly property color selection: "#000080"     // highlighted menu item
     readonly property color selectionText: "#ffffff"
-    readonly property color titleActive: "#000080"   // title bar gradient
-    readonly property color titleActiveEnd: "#1084d0"
+    readonly property color titleActive: "#000080"   // title bars
     readonly property color tooltip: "#ffffe1"
     readonly property color fieldBg: "#ffffff"
 
