@@ -16,6 +16,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import tempfile
 from abc import ABC, abstractmethod
 from pathlib import Path
 
@@ -196,6 +197,91 @@ def write_herdr_config(theme_dir: Path | None) -> None:
         subprocess.run(["herdr", "server", "reload-config"], capture_output=True)
 
 
+# --- login screen (SDDM) -----------------------------------------------------
+
+# SDDM is system-wide, so this is the one step that needs root (sudo). A
+# theme's _sddm/ is an SDDM theme (metadata.desktop, Main.qml, ...), copied
+# to SDDM_DEST and made the greeter. It can be laid over a base theme
+# installed on the system (install_sddm's `base`): gruvbox ships only its
+# config and background on top of sddm-astronaut-theme. Symlinks in _sddm/
+# are copied as the files they point to, so it can reuse the theme's
+# wallpaper, fonts and icons.
+SDDM_THEMES = Path("/usr/share/sddm/themes")
+SDDM_NAME = "dotfiles"
+SDDM_DEST = SDDM_THEMES / SDDM_NAME
+# what makes it the greeter. sddm reads /etc/sddm.conf after conf.d/, so
+# a Current= there is changed too
+SDDM_CONF_D = Path("/etc/sddm.conf.d/dotfiles.conf")
+SDDM_CONF_D_TEXT = f"# written by the dotfiles' `theme set`\n[Theme]\nCurrent={SDDM_NAME}\n"
+SDDM_CONF = Path("/etc/sddm.conf")
+# parts of a base theme the greeter doesn't need
+SDDM_BASE_SKIP = shutil.ignore_patterns(".git", "Backgrounds", "Previews", "setup.sh", "README*")
+
+
+def tree(root: Path) -> dict[str, bytes]:
+    """Every file under `root` (relative path -> contents); {} if it's missing."""
+    if not root.is_dir():
+        return {}
+    try:
+        return {str(f.relative_to(root)): f.read_bytes() for f in root.rglob("*") if f.is_file()}
+    except OSError:
+        return {}
+
+
+def sddm_selected() -> bool:
+    try:
+        if SDDM_CONF_D.read_text() != SDDM_CONF_D_TEXT:
+            return False
+        conf = SDDM_CONF.read_text().splitlines() if SDDM_CONF.exists() else []
+    except OSError:
+        return False
+    return all(line.strip() == f"Current={SDDM_NAME}"
+               for line in conf if line.strip().startswith("Current="))
+
+
+def install_sddm(sddm_dir: Path, base: Path | None = None) -> None:
+    """Make `sddm_dir` (a theme's _sddm/), laid over `base` if given, the
+    login screen. The next login screen shows it.
+
+    Best effort: the desktop theme still switches if this can't happen (base
+    missing, sudo declined, or no terminal for sudo to ask in). Nothing is
+    run, and no password asked, when it's already installed.
+    """
+    if not sddm_dir.is_dir():
+        return
+    if base and not (base / "metadata.desktop").is_file():
+        print(f"theme: no SDDM theme at {base}, login screen left as it is")
+        return
+    with tempfile.TemporaryDirectory(prefix="dotfiles-sddm-") as tmp:
+        stage = Path(tmp, SDDM_NAME)
+        if base:
+            shutil.copytree(base, stage, ignore=SDDM_BASE_SKIP)
+        shutil.copytree(sddm_dir, stage, dirs_exist_ok=True)  # follows symlinks
+        if tree(stage) == tree(SDDM_DEST) and sddm_selected():
+            return
+        print("theme: installing the login screen (SDDM), sudo may ask for your password")
+        q = lambda p: shlex.quote(str(p))  # noqa: E731
+        new = SDDM_DEST.with_name(SDDM_NAME + ".new")
+        script = "\n".join([
+            "set -e",
+            f"rm -rf {q(new)}",
+            f'cp -r "$1" {q(new)}',
+            f"chown -R root:root {q(new)}",
+            f"chmod -R u=rwX,go=rX {q(new)}",
+            f"rm -rf {q(SDDM_DEST)}",
+            f"mv {q(new)} {q(SDDM_DEST)}",
+            f"install -Dm644 /dev/stdin {q(SDDM_CONF_D)}",
+            f"[ ! -f {q(SDDM_CONF)} ] || sed -i 's/^Current=.*/Current={SDDM_NAME}/' {q(SDDM_CONF)}",
+        ])
+        # no terminal: sudo can't ask, so only go on if it doesn't need to
+        sudo = ["sudo"] if os.isatty(0) else ["sudo", "-n"]
+        done = subprocess.run([*sudo, "sh", "-c", script, "sh", str(stage)],
+                              input=SDDM_CONF_D_TEXT, text=True)
+    if done.returncode != 0:
+        print("theme: couldn't install the login screen (SDDM); "
+              "run `theme set <name>` in a terminal to retry")
+
+
 # --- theme classes -----------------------------------------------------------
 
 class BaseTheme(ABC):
@@ -224,7 +310,10 @@ class BaseTheme(ABC):
 
 class StowTheme(BaseTheme):
     """BaseTheme implemented with stow: every subdirectory of the theme dir is a
-    package. Also writes the herdr config from the theme's herdr.toml."""
+    package. Also writes the herdr config from the theme's herdr.toml and
+    installs its login screen (_sddm/, laid over `sddm_base`)."""
+
+    sddm_base: Path | None = None
 
     @property
     def packages(self) -> list[str]:
@@ -235,6 +324,8 @@ class StowTheme(BaseTheme):
         stow(self.dir, self.packages)
         write_herdr_config(self.dir)
         reload_desktop()
+        # no uninstall: the login screen stays until another theme replaces it
+        install_sddm(self.dir / "_sddm", self.sddm_base)
 
     def uninstall(self) -> None:
         stow(self.dir, self.packages, "-D")

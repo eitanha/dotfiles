@@ -9,6 +9,7 @@ themes/<name>/     one theme
   theme.py         its installer: class Theme with install() / uninstall()
   <wallpaper>      its default wallpaper, linked into ~/Pictures/Wallpapers (set_wallpaper)
   <app>/           stow packages owned by the theme (quickshell, wofi, gtk, kitty look, hypr look, ...)
+  _sddm/           its login screen: an SDDM theme (see below), not stowed
 lib/dotfiles.py    helpers for theme.py files (StowTheme base class, stow, spawn, kill, reloads)
 legacy/            old X11 setup (i3, polybar, picom), not stowed
 ```
@@ -71,3 +72,21 @@ per-file links. Everything else stays a single folded symlink.
 A file added to a theme's package while that theme is active shows up on its
 own when the package is a folded symlink, but not inside an unfolded split
 dir (e.g. a new `quickshell/services/*.qml`): run `theme set <current>` to restow.
+
+## Login screen (SDDM)
+
+SDDM is system-wide, so `theme set` installs the theme's `_sddm/` with sudo
+(it asks for your password only when the login screen actually changes; without a
+terminal it skips that step and says so). `_sddm/` is a whole SDDM theme
+(`metadata.desktop`, `Main.qml`, ...). It is copied to `/usr/share/sddm/themes/dotfiles`
+and made the greeter (`/etc/sddm.conf.d/dotfiles.conf`, plus any `Current=` in `/etc/sddm.conf`).
+Symlinks in it are copied as the files they point to, which lets it reuse the theme's wallpaper, fonts and icons.
+
+- **gruvbox**: only a config (`theme.conf`) and its background, laid over
+  [sddm-astronaut-theme](https://github.com/Keyitdev/sddm-astronaut-theme)
+  (`sddm_base` in `theme.py`), which must be installed in `/usr/share/sddm/themes/sddm-astronaut-theme`.
+- **windows_95**: its own QML, the "Welcome to Windows" logon dialog.
+
+Test one without logging out: `cp -rL themes/<name>/_sddm /tmp/t` (gruvbox: over a copy
+of the astronaut theme), then `sddm-greeter-qt6 --test-mode --theme /tmp/t`.
+A theme without `_sddm/` leaves the login screen as it was.

@@ -1,13 +1,16 @@
-"""gruvbox: stow packages + the quickshell bar + its wallpaper."""
+"""gruvbox: stow packages + the quickshell bar + its wallpaper, and a login
+screen (_sddm/: its config and wallpaper on top of sddm-astronaut-theme)."""
 
 from pathlib import Path
 
-from dotfiles import StowTheme, kill, remove_wallpaper, running, set_wallpaper, spawn
+from dotfiles import SDDM_THEMES, StowTheme, kill, remove_wallpaper, running, set_wallpaper, spawn
 
 WALLPAPER = Path(__file__).parent / "cever.png"
 
 
 class Theme(StowTheme):
+    sddm_base = SDDM_THEMES / "sddm-astronaut-theme"
+
     def install(self):
         super().install()
         if not running("quickshell"):

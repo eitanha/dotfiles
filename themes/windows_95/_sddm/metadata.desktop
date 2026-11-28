@@ -1,0 +1,9 @@
+[SddmGreeterTheme]
+Name=dotfiles (windows_95)
+Description=The Windows 95 "Welcome to Windows" logon dialog on the teal desktop
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+Theme-Id=dotfiles
+Theme-API=2.0
+QtVersion=6

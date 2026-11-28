@@ -1,5 +1,6 @@
 """windows_95: stow packages + the quickshell taskbar, wallpaper, fonts,
-Chicago95 icons/cursor, hyprbars title bars and KDE/Qt (Dolphin) colors and style."""
+Chicago95 icons/cursor, hyprbars title bars, KDE/Qt (Dolphin) colors and style
+and a "Welcome to Windows" login screen (_sddm/)."""
 
 import configparser
 import json
