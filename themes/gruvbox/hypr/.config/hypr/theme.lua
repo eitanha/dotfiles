@@ -8,6 +8,9 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("quickshell") -- the gruvbox QML bar
 end)
 
+-- launcher (common hyprland.lua leaves it to the theme)
+hl.bind("SUPER + space", hl.dsp.exec_cmd("wofi --show drun"))
+
 -----------------------
 ---- LOOK AND FEEL ----
 -----------------------

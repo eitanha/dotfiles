@@ -1,0 +1,29 @@
+# windows_95: herdr's [theme], appended to common/herdr's base.toml as config.toml.
+# The Win95 system palette: a face-gray sidebar like the taskbar, the navy
+# title bar as the accent, white "pressed" rows, the dark 16-color accents.
+[theme]
+name = "one-light"   # base for anything not overridden below
+auto_switch = false
+
+[theme.custom]
+# what each token paints, mapped by screenshot (herdr's docs don't say):
+panel_bg      = "#c0c0c0"   # tab bar; also the selected tab's label
+accent        = "#000080"   # selected tab, focused pane border (title bar navy)
+surface0      = "#dfdfdf"   # unselected tabs (3D light)
+overlay0      = "#404040"   # unselected tab/sidebar labels, », unfocused pane borders
+overlay1      = "#404040"   # the "+" new-tab button
+sidebar_bg    = "#c0c0c0"   # sidebar (button face, like the taskbar)
+active_row_bg = "#ffffff"   # selected sidebar row
+text          = "#000000"   # its label
+surface_dim   = "#808080"   # sidebar divider lines (button shadow)
+yellow        = "#808000"   # idle status dots
+# not seen on screen yet; the 16-color system palette
+selection_bg  = "#dfdfdf"
+surface1      = "#dfdfdf"
+subtext0      = "#404040"
+blue          = "#000080"
+teal          = "#008080"
+green         = "#008000"
+red           = "#800000"
+mauve         = "#800080"
+peach         = "#808000"

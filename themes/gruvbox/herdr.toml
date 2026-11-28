@@ -1,0 +1,4 @@
+# gruvbox: herdr's [theme], appended to common/herdr's base.toml as config.toml
+[theme]
+name = "gruvbox"
+auto_switch = false

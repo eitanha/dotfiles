@@ -212,10 +212,10 @@ hl.config({
 local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 
 -- Keybinds ported from the old i3 config ($mod was Mod4/Super).
--- terminal, kill, launcher (was: $mod+Return / $mod+q / $mod+r dmenu_run)
+-- terminal, kill (was: $mod+Return / $mod+q). The launcher ($mod+space) is
+-- bound by the theme (theme.lua): each theme brings its own.
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("wofi --show drun"))
 
 -- wallpaper picker: waypaper — full GUI, opens floating and centered via
 -- the float-waypaper window rule; `waypaper --restore` at login re-applies
@@ -268,9 +268,8 @@ hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(mainMod .. " + W", hl.dsp.group.toggle())
 hl.bind(mainMod .. " + S", hl.dsp.group.toggle())
 
--- floating (was: $mod+Shift+space toggle, $mod+space focus toggle)
+-- floating (was: $mod+Shift+space toggle; $mod+space is now the theme's launcher)
 hl.bind(mainMod .. " + SHIFT + space", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + space",         hl.dsp.focus({ last = true }))
 
 -- workspaces (was: plain = switch, Shift = move+follow, Ctrl = same, kept for muscle memory)
 for i = 1, 10 do
@@ -332,7 +331,7 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl s 10%-"), { lock
 
 -- See https://wiki.hypr.land/configuring/core/rules/
 
--- waypaper: open the picker floating and centered, like wofi
+-- waypaper: open the picker floating and centered
 hl.window_rule({
     name  = "float-waypaper",
     match = { class = "waypaper" },

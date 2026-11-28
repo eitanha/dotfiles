@@ -4,10 +4,10 @@ GNU stow, split into a shared base and swappable themes. A theme is a whole
 rice (bar, launcher, lock screen, GTK, decorations, wallpaper), not a palette.
 
 ```
-common/            stow packages used by every theme (nvim, zsh, herdr, hypr behavior, bin/theme, ...)
+common/            stow packages used by every theme (nvim, zsh, herdr, hypr/kitty behavior, bin/theme, ...)
 themes/<name>/     one theme
   theme.py         its installer: class Theme with install() / uninstall()
-  <app>/           stow packages owned by the theme (quickshell, wofi, gtk, kitty, hypr look, ...)
+  <app>/           stow packages owned by the theme (quickshell, wofi, gtk, kitty look, hypr look, ...)
 lib/dotfiles.py    helpers for theme.py files (StowTheme base class, stow, spawn, kill, reloads)
 legacy/            old X11 setup (i3, polybar, picom), not stowed
 ```
@@ -57,8 +57,16 @@ fetching assets or skipping stow entirely. It just has to undo it in `uninstall(
   - **hypr**: `common` has `hyprland.lua` (binds, input, rules) ending in `require("theme")`. The theme has
     `theme.lua` (borders, gaps, decoration, animations, groupbar, its bar autostart), `hyprlock.conf` and `hyprpaper.conf`.
   - **nvim**: the theme ships `lua/plugins/theme.lua` (its colorscheme); lualine uses `auto`.
+  - **kitty**: `common` has `kitty.conf` (behavior, keybinds) ending in `include theme.conf`. The theme has
+    `theme.conf` (cursor, opacity, padding), which includes its `color_scheme.conf` and `fonts.conf`.
+  - **quickshell**: `common` has `services/` (CPU, memory, GPU, temperature, network readers). The theme has
+    the bar itself (`shell.qml`, widgets) and may add its own `services/` files, which land in the same dir.
   - **zsh**: `.zshrc` sources `~/.config/zsh/theme.zsh` (fzf colors, `BAT_THEME`).
 
 For split apps, `theme set` restows the common package with `--no-folding`,
-so those dirs (`~/.config/hypr`, `~/.config/nvim`) are real dirs with
+so those dirs (`~/.config/hypr`, `~/.config/nvim`, `~/.config/kitty`, `~/.config/quickshell`) are real dirs with
 per-file links. Everything else stays a single folded symlink.
+
+A file added to a theme's package while that theme is active shows up on its
+own when the package is a folded symlink, but not inside an unfolded split
+dir (e.g. a new `quickshell/services/*.qml`): run `theme set <current>` to restow.

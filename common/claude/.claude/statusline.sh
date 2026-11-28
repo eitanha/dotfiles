@@ -1,18 +1,11 @@
 #!/usr/bin/env bash
-# Claude Code statusline styled like lualine (gruvbox theme).
+# Claude Code statusline styled like lualine. Colors come from the active
+# theme's ~/.claude/statusline-colors.sh (themes/<name>/claude).
 # Layout:  A model | B git | C directory ............ cost | context%
 # Claude Code sends session JSON on stdin; see https://code.claude.com/docs/en/statusline
 
 E=$'\e'
-SEP_L=$''   # 
-SEP_R=$''   # 
-BRANCH=$''  # 
-
-# gruvbox palette (r;g;b)
-BLACK='40;40;40'    WHITE='235;219;178' GRAY='168;153;132'
-DARK='60;56;54'     LIGHT='80;73;69'
-BLUE='131;165;152'  AQUA='142;192;124'  PURPLE='211;134;155'
-GREEN='184;187;38'  YELLOW='250;189;47' RED='251;73;52'
+BRANCH=$'\ue0a0'  # 
 
 IFS=$'\x1f' read -r model cwd ctx cost < <(
   jq -r '[
@@ -23,16 +16,22 @@ IFS=$'\x1f' read -r model cwd ctx cost < <(
   ] | join("\u001f")'
 )
 
+if ! source "$HOME/.claude/statusline-colors.sh" 2>/dev/null; then
+  echo "$model  ${cwd/#$HOME/\~}"  # no theme installed: plain, uncolored
+  exit
+fi
+SEP_L=$SL_SEP_L SEP_R=$SL_SEP_R
+
 # --- Model color (section A) --------------------------------------------------------------
 case ${model,,} in
-  *opus*)   M=$PURPLE ;;
-  *sonnet*) M=$AQUA ;;
-  *haiku*)  M=$YELLOW ;;
-  *fable*)  M=$BLUE ;;
-  *)        M=$GRAY ;;
+  *opus*)   M=$SL_MODEL_OPUS ;;
+  *sonnet*) M=$SL_MODEL_SONNET ;;
+  *haiku*)  M=$SL_MODEL_HAIKU ;;
+  *fable*)  M=$SL_MODEL_FABLE ;;
+  *)        M=$SL_MODEL_OTHER ;;
 esac
 
-# --- Context %: gradient green -> yellow -> red ---------------------------------
+# --- Context %: gradient low -> mid -> high ---------------------------------
 mix() {  # from to t(0-100) -> sets $mixed
   local IFS=';' a b; read -r -a a <<<"$1"; read -r -a b <<<"$2"
   mixed="$(( a[0] + (b[0]-a[0])*$3/100 ));$(( a[1] + (b[1]-a[1])*$3/100 ));$(( a[2] + (b[2]-a[2])*$3/100 ))"
@@ -40,11 +39,11 @@ mix() {  # from to t(0-100) -> sets $mixed
 if [[ -n $ctx ]]; then
   printf -v ctx '%.0f' "$ctx"
   (( ctx > 100 )) && ctx=100
-  if (( ctx <= 50 )); then mix "$GREEN" "$YELLOW" $(( ctx * 2 ))
-  else mix "$YELLOW" "$RED" $(( (ctx - 50) * 2 )); fi
+  if (( ctx <= 50 )); then mix "$SL_CTX_LOW" "$SL_CTX_MID" $(( ctx * 2 ))
+  else mix "$SL_CTX_MID" "$SL_CTX_HIGH" $(( (ctx - 50) * 2 )); fi
   Z=$mixed ctx="${ctx}%"
 else
-  Z=$GREEN ctx="--%"
+  Z=$SL_CTX_LOW ctx="--%"
 fi
 
 printf -v cost '$%.2f' "$cost"
@@ -62,21 +61,21 @@ fi
 
 # --- Render ----------------------------------------------------------------------
 # Segments are "bg|fg|bold|text". L/R hold colored output; Lw/Rw plain text for width.
-left_segs=("$M|$BLACK|1|$model")
-[[ -n $git_text ]] && left_segs+=("$LIGHT|$WHITE|0|$git_text")
-right_segs=("$LIGHT|$WHITE|0|$cost" "$Z|$BLACK|1|$ctx")
+left_segs=("$M|$SL_ACCENT_FG|1|$model")
+[[ -n $git_text ]] && left_segs+=("$SL_SEG_BG|$SL_SEG_FG|0|$git_text")
+right_segs=("$SL_SEG_BG|$SL_SEG_FG|0|$cost" "$Z|$SL_ACCENT_FG|1|$ctx")
 
 L="" Lw="" R="" Rw=""
 for i in "${!left_segs[@]}"; do
   IFS='|' read -r bg fg bold text <<<"${left_segs[i]}"
-  next=$DARK; (( i + 1 < ${#left_segs[@]} )) && next=${left_segs[i+1]%%|*}
+  next=$SL_BAR_BG; (( i + 1 < ${#left_segs[@]} )) && next=${left_segs[i+1]%%|*}
   b=""; (( bold )) && b="${E}[1m"
   L+="${E}[48;2;${bg}m${E}[38;2;${fg}m${b} ${text} ${E}[22m${E}[48;2;${next}m${E}[38;2;${bg}m${SEP_L}"
   Lw+=" ${text} ${SEP_L}"
 done
-L+="${E}[38;2;${GRAY}m ${dir} "; Lw+=" ${dir} "
+L+="${E}[38;2;${SL_BAR_FG}m ${dir} "; Lw+=" ${dir} "
 
-prev=$DARK
+prev=$SL_BAR_BG
 for seg in "${right_segs[@]}"; do
   IFS='|' read -r bg fg bold text <<<"$seg"
   b=""; (( bold )) && b="${E}[1m"
@@ -90,4 +89,4 @@ pad=1
 (( ${COLUMNS:-0} - 4 - ${#Lw} - ${#Rw} > 1 )) && pad=$(( COLUMNS - 4 - ${#Lw} - ${#Rw} ))
 printf -v space '%*s' "$pad" ''
 
-printf '%s%s%s%s%s[0m\n' "$L" "${E}[48;2;${DARK}m" "$space" "$R" "$E"
+printf '%s%s%s%s%s[0m\n' "$L" "${E}[48;2;${SL_BAR_BG}m" "$space" "$R" "$E"

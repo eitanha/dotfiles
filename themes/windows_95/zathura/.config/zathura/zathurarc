@@ -1,0 +1,44 @@
+# windows_95: a gray document window with a navy title-style statusbar
+# Linix95 is crisp at multiples of 12 px; 18 pt = 24 px, 2x
+set font                        "Linix95 18"
+
+set notification-error-bg       "#c0c0c0"
+set notification-error-fg       "#800000"
+set notification-warning-bg     "#c0c0c0"
+set notification-warning-fg     "#808000"
+set notification-bg             "#c0c0c0"
+set notification-fg             "#000000"
+
+set completion-bg               "#ffffff"
+set completion-fg               "#000000"
+set completion-group-bg         "#c0c0c0"
+set completion-group-fg         "#000000"
+set completion-highlight-bg     "#000080"
+set completion-highlight-fg     "#ffffff"
+
+set index-bg                    "#ffffff"
+set index-fg                    "#000000"
+set index-active-bg             "#000080"
+set index-active-fg             "#ffffff"
+
+set inputbar-bg                 "#ffffff"
+set inputbar-fg                 "#000000"
+
+set statusbar-bg                "#000080"
+set statusbar-fg                "#ffffff"
+
+set highlight-color             "rgba(255,255,0,0.5)"
+set highlight-active-color      "rgba(0,0,128,0.5)"
+
+# the app-workspace gray behind pages, like Win95's MDI background
+set default-bg                  "#808080"
+set default-fg                  "#000000"
+set render-loading              true
+set render-loading-bg           "#ffffff"
+set render-loading-fg           "#000000"
+
+# pages stay as printed: black on white
+set recolor                     "false"
+
+set selection-clipboard clipboard
+map o exec "/bin/bash -c 'PICKED=$(zenity --file-selection --file-filter=\"PDF | *.pdf\" --title=\"Open PDF\"); [ -n \"\$PICKED\" ] && dbus-send --print-reply --dest=$DBUS /org/pwmt/zathura org.pwmt.zathura.OpenDocument string:\"\$PICKED\" string:\"\" int32:0'"

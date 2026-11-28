@@ -1,0 +1,19 @@
+# herdr: settings shared by every theme. herdr only reads config.toml, which
+# has no include, so `theme set` writes config.toml = this file + the active
+# theme's themes/<name>/herdr.toml (its [theme] section). Edit this file,
+# not config.toml.
+
+onboarding = false
+
+[keys]
+# prefix + Shift + N: jump to workspace N
+switch_workspace = "prefix+shift+1..9"
+# prefix + Alt + N: focus agent N
+focus_agent = "prefix+alt+1..9"
+
+[ui]
+status_indicators = "dots"
+prompt_new_tab_name = false
+
+[ui.toast]
+delivery = "herdr"
