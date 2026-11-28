@@ -5,9 +5,10 @@ rice (bar, launcher, lock screen, GTK, decorations, wallpaper), not a palette.
 
 ```
 common/            stow packages used by every theme (nvim, zsh, herdr, hypr behavior, bin/theme, ...)
-themes/<name>/     stow packages owned by one theme (quickshell, wofi, gtk, kitty, hypr look, ...)
-  hooks/apply.sh   run after switching to the theme (start its bar, set wallpaper)
-  hooks/unapply.sh run before switching away (stop its bar)
+themes/<name>/     one theme
+  theme.py         its installer: class Theme with install() / uninstall()
+  <app>/           stow packages owned by the theme (quickshell, wofi, gtk, kitty, hypr look, ...)
+lib/dotfiles.py    helpers for theme.py files (StowTheme base class, stow, spawn, kill, reloads)
 legacy/            old X11 setup (i3, polybar, picom), not stowed
 ```
 
@@ -16,10 +17,35 @@ legacy/            old X11 setup (i3, polybar, picom), not stowed
 ```sh
 ./install.sh [theme]     # stow all of common/, then activate a theme (default: gruvbox)
 theme list               # * marks the active theme
-theme set <name>         # unstow the old theme, stow the new one, reload hyprland/kitty/gtk, run hooks
+theme set <name>         # old theme's uninstall(), then the new theme's install()
 ```
 
-The active theme is recorded in `~/.local/state/dotfiles/theme`.
+`theme` only orchestrates. It finds themes (any `themes/*/` with a `theme.py`), records
+the active one in `~/.local/state/dotfiles/theme`, and rolls back to the old theme
+if `install()` raises.
+
+## Writing a theme
+
+Each theme installs itself. The usual case is subclassing `StowTheme`. Its
+`install()` stows every subdirectory of the theme as a package, unfolds any
+shared common/ package (see below) and reloads hyprland, kitty, ghostty and gtk. You add
+your own steps around it:
+
+```python
+from dotfiles import StowTheme, kill, spawn
+
+class Theme(StowTheme):
+    def install(self):
+        super().install()
+        spawn("quickshell")          # started through Hyprland, like a login autostart
+
+    def uninstall(self):
+        kill("quickshell")
+        super().uninstall()
+```
+
+A theme with non-standard parts can do anything in `install()`, such as building something,
+fetching assets or skipping stow entirely. It just has to undo it in `uninstall()`.
 
 ## Where does a file go?
 

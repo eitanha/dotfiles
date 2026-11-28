@@ -1,107 +1,100 @@
-#!/usr/bin/env bash
-# theme — switch the active dotfiles theme.
-#
-#   theme list            available themes (* = active)
-#   theme current         print the active theme
-#   theme set <name>      unstow the active theme, stow <name>, reload the desktop
-#
-# A theme is a directory of stow packages: themes/<name>/<app>/...  Every
-# subdirectory except hooks/ is a package. Optional hooks:
-#   themes/<name>/hooks/unapply.sh   run before switching away (stop its bar…)
-#   themes/<name>/hooks/apply.sh     run after switching to it (start its bar…)
-set -euo pipefail
+#!/usr/bin/env python3
+"""theme: switch the active dotfiles theme.
 
-DOTFILES=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../.." && pwd)
-THEMES=$DOTFILES/themes
-STATE=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/theme
+  theme list          available themes (* = active)
+  theme current       print the active theme
+  theme set <name>    uninstall the active theme, install <name>
 
-die() { printf 'theme: %s\n' "$*" >&2; exit 1; }
+Each theme installs itself: themes/<name>/theme.py defines `class Theme`
+with install() and uninstall() (usually a dotfiles.StowTheme subclass).
+"""
 
-current() { [[ -r $STATE ]] && cat "$STATE" || true; }
+import argparse
+import importlib.util
+import sys
+from pathlib import Path
 
-packages() {  # theme -> its stow packages
-  local d
-  for d in "$THEMES/$1"/*/; do
-    d=$(basename "$d")
-    [[ $d == hooks ]] || printf '%s\n' "$d"
-  done
-}
+# this file is a stow link: resolve it to find the repo and its lib/
+sys.dont_write_bytecode = True  # no __pycache__ inside theme/lib dirs
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "lib"))
+from dotfiles import STATE, THEMES  # noqa: E402
 
-stow_theme() {  # stow-args... theme
-  local theme=${*: -1}
-  local -a pkgs
-  mapfile -t pkgs < <(packages "$theme")
-  (( ${#pkgs[@]} )) || return 0
-  stow -d "$THEMES/$theme" -t "$HOME" "${@:1:$#-1}" "${pkgs[@]}"
-}
 
-unfold_shared() {  # theme
-  # Apps split across common/ and the theme (e.g. hypr: hyprland.lua from
-  # common, theme.lua from the theme) share a target dir. Stow can't unfold a
-  # link owned by another stow dir, so restow those common packages with
-  # --no-folding: their dirs become real dirs that both sides link into.
-  local p
-  while read -r p; do
-    [[ -d $DOTFILES/common/$p ]] || continue
-    stow -d "$DOTFILES/common" -t "$HOME" --no-folding -R "$p"
-  done < <(packages "$1")
-}
+def die(msg: str) -> None:
+    sys.exit(f"theme: {msg}")
 
-hook() {  # theme name
-  local h=$THEMES/$1/hooks/$2.sh
-  [[ -x $h ]] && "$h" || true
-}
 
-reload() {
-  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null; then
-    hyprctl reload >/dev/null
-  fi
-  pkill -USR1 -x kitty 2>/dev/null || true   # kitty: reload config
-  pkill -USR2 -x ghostty 2>/dev/null || true # ghostty: reload config
-  local ini=$HOME/.config/gtk-3.0/settings.ini gtk
-  if [[ -r $ini ]] && command -v gsettings >/dev/null; then
-    gtk=$(sed -n 's/^gtk-theme-name *= *//p' "$ini")
-    [[ -n $gtk ]] && gsettings set org.gnome.desktop.interface gtk-theme "$gtk"
-  fi
-}
+def available() -> list[str]:
+    return sorted(d.name for d in THEMES.iterdir() if (d / "theme.py").is_file())
 
-cmd_set() {
-  local new=${1:-} old
-  [[ -n $new ]] || die "usage: theme set <name>"
-  [[ -d $THEMES/$new ]] || die "no such theme: $new (try: theme list)"
-  old=$(current)
 
-  if [[ -n $old && -d $THEMES/$old ]]; then
-    hook "$old" unapply
-    stow_theme -D "$old"
-  fi
+def current() -> str | None:
+    try:
+        return STATE.read_text().strip() or None
+    except FileNotFoundError:
+        return None
 
-  unfold_shared "$new"
 
-  # stow checks for conflicts before changing anything, so a failure here
-  # leaves nothing half-linked and the old theme can simply be put back.
-  if ! stow_theme "$new"; then
-    printf 'theme: stowing %s failed, restoring %s\n' "$new" "${old:-nothing}" >&2
-    [[ -n $old && -d $THEMES/$old ]] && stow_theme "$old" && hook "$old" apply
-    exit 1
-  fi
+def load(name: str):
+    """Import themes/<name>/theme.py and return its Theme instance."""
+    directory = THEMES / name
+    spec = importlib.util.spec_from_file_location(f"themes.{name}", directory / "theme.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    if not hasattr(module, "Theme"):
+        die(f"{directory / 'theme.py'} defines no Theme class")
+    return module.Theme(directory)
 
-  mkdir -p "$(dirname "$STATE")"
-  printf '%s\n' "$new" >"$STATE"
 
-  reload
-  hook "$new" apply
-  printf 'theme: %s\n' "$new"
-  printf '       (open shells/nvim pick up the change when restarted)\n'
-}
+def cmd_list(_args) -> None:
+    cur = current()
+    for name in available():
+        print(("* " if name == cur else "  ") + name)
 
-case ${1:-} in
-  list)
-    cur=$(current)
-    for d in "$THEMES"/*/; do
-      d=$(basename "$d"); [[ $d == "$cur" ]] && echo "* $d" || echo "  $d"
-    done ;;
-  current) c=$(current); [[ -n $c ]] && echo "$c" || die "no theme set" ;;
-  set) shift; cmd_set "$@" ;;
-  *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 1 ;;
-esac
+
+def cmd_current(_args) -> None:
+    print(current() or die("no theme set"))
+
+
+def cmd_set(args) -> None:
+    if args.name not in available():
+        die(f"no such theme: {args.name} (themes: {', '.join(available())})")
+
+    old_name = current()
+    old = load(old_name) if old_name in available() else None
+    new = load(args.name)
+
+    if old:
+        old.uninstall()
+    try:
+        new.install()
+    except Exception as e:
+        print(f"theme: installing {new.name} failed: {e}", file=sys.stderr)
+        try:
+            new.uninstall()  # best effort: undo whatever got halfway
+        except Exception:
+            pass
+        if old:
+            print(f"theme: restoring {old.name}", file=sys.stderr)
+            old.install()
+        sys.exit(1)
+
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(new.name + "\n")
+    print(f"theme: {new.name}  (open shells/nvim pick it up when restarted)")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="theme", description="switch the active dotfiles theme")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("list", help="available themes (* = active)").set_defaults(func=cmd_list)
+    sub.add_parser("current", help="print the active theme").set_defaults(func=cmd_current)
+    p = sub.add_parser("set", help="switch to a theme")
+    p.add_argument("name")
+    p.set_defaults(func=cmd_set)
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

@@ -5,3 +5,5 @@ common/herdr/.config/herdr/*.sock
 common/herdr/.config/herdr/.plugins.lock
 common/herdr/.config/herdr/session.json
 common/herdr/.config/herdr/session-snapshots/
+
+__pycache__/
