@@ -247,6 +247,10 @@ BarPopup {
                     implicitWidth: 6
                     color: Theme.bg2
                 }
+
+                HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
+                }
             }
 
             delegate: RowLayout {

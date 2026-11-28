@@ -247,7 +247,9 @@ WinPopup {
                     Repeater {
                         model: [["Name", "name"], ["CPU", "cpu"], ["Memory", "mem"]]
 
-                        Bevel {
+                        // the whole header is the button: a MouseArea inside
+                        // a Bevel would be shrunk by its inset and padding
+                        WinButton {
                             id: column
                             required property var modelData
                             readonly property bool sorted: popup.sortKey === modelData[1]
@@ -256,15 +258,12 @@ WinPopup {
                                 ? details.listWidth - 2 * details.numberWidth
                                 : details.numberWidth
                             height: details.rowHeight
-                            style: columnMouse.pressed && columnMouse.containsMouse ? "pressed" : "raised"
-                            padding: 2 * Theme.u
+                            acceptedButtons: Qt.LeftButton
+                            onClicked: popup.sortBy(modelData[1])
 
                             Small {
                                 anchors.fill: parent
                                 anchors.rightMargin: column.sorted ? arrow.width + 2 * Theme.u : 0
-                                // pressed buttons nudge their label down-right
-                                anchors.leftMargin: column.style === "pressed" ? Theme.u : 0
-                                anchors.topMargin: column.style === "pressed" ? Theme.u : 0
                                 text: column.modelData[0]
                             }
 
@@ -287,12 +286,6 @@ WinPopup {
                                         color: Theme.text
                                     }
                                 }
-                            }
-
-                            MouseArea {
-                                id: columnMouse
-                                anchors.fill: parent
-                                onClicked: popup.sortBy(column.modelData[1])
                             }
                         }
                     }
@@ -351,6 +344,10 @@ WinPopup {
                 }
                 contentItem: Bevel {
                     style: "raised"
+                }
+
+                HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
                 }
             }
         }
