@@ -305,8 +305,9 @@ hl.bind(mainMod .. " + escape", hl.dsp.exec_cmd("pidof hyprlock || hyprlock"))
 hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("uwsm stop"))
 
 -- screenshots (was: flameshot gui)
-hl.bind("Print",         hl.dsp.exec_cmd('grim -g "$(slurp)" - | wl-copy')) -- region -> clipboard
-hl.bind("SHIFT + Print", hl.dsp.exec_cmd("grim - | wl-copy")) -- full screen -> clipboard
+-- pidof guard: pressing Print while a region selection is already open does nothing
+hl.bind("Print",         hl.dsp.exec_cmd('pidof slurp || grim -g "$(slurp)" - | wl-copy')) -- region -> clipboard
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd("pidof slurp || grim - | wl-copy")) -- full screen -> clipboard
 
 -- Scroll through existing workspaces with mainMod + scroll
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
