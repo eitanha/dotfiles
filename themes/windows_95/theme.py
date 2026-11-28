@@ -1,6 +1,7 @@
 """windows_95: stow packages + the quickshell taskbar, wallpaper, fonts,
-Chicago95 icons/cursor and hyprbars title bars."""
+Chicago95 icons/cursor, hyprbars title bars and KDE/Qt (Dolphin) colors and style."""
 
+import configparser
 import hashlib
 import json
 import shutil
@@ -26,6 +27,21 @@ GSETTINGS = {
 }
 SAVED = STATE.parent / "windows_95-gsettings.json"
 
+# KDE/Qt apps (Dolphin). With no Qt platform theme they read ~/.config/kdeglobals
+# themselves: KStyleManager the widget style, KIconTheme the icons and
+# KColorSchemeManager the colors. Qt's built-in "windows" style is the classic
+# Win95 3D look. The colors are Windows95.colors' keys (the file is also stowed,
+# so the scheme shows up in Dolphin's menu). Old values are saved like GSETTINGS.
+COLOR_SCHEME = Path(__file__).parent / "kde/.local/share/color-schemes/Windows95.colors"
+KDE_SETTINGS = {
+    # KStyleManager reads [General], Plasma's own tools [KDE]
+    ("General", "widgetStyle"): "windows",
+    ("KDE", "widgetStyle"): "windows",
+    ("Icons", "Theme"): "Chicago95",
+    ("UiSettings", "ColorScheme"): "Windows95",
+}
+KDE_SAVED = STATE.parent / "windows_95-kdeglobals.json"
+
 # Title bars: hyprbars from hyprland-plugins, with _hyprbars/win95-buttons.patch
 # (square 3D caption buttons with Win95's pixel glyphs). Built here against the
 # installed Hyprland's headers, no hyprpm. theme.lua loads the .so with
@@ -50,6 +66,22 @@ def gsettings(*args: str) -> str:
     out = subprocess.run(["gsettings", *args[:1], "org.gnome.desktop.interface", *args[1:]],
                          capture_output=True, text=True)
     return out.stdout.strip()
+
+
+def kde_settings() -> dict[tuple[str, str], str]:
+    """KDE_SETTINGS plus every key in COLOR_SCHEME."""
+    scheme = configparser.ConfigParser(interpolation=None)
+    scheme.optionxform = str  # KDE keys are case-sensitive
+    scheme.read(COLOR_SCHEME)
+    settings = {(group, key): value for group in scheme.sections()
+                for key, value in scheme[group].items()}
+    return settings | KDE_SETTINGS
+
+
+def kdeglobals(tool: str, group: str, key: str, *args: str) -> str:
+    """Run kreadconfig6 / kwriteconfig6 on one kdeglobals key."""
+    return subprocess.run([tool, "--file", "kdeglobals", "--group", group, "--key", key, *args],
+                          capture_output=True, text=True).stdout.strip()
 
 
 def set_cursor(name: str) -> None:
@@ -148,6 +180,16 @@ class Theme(StowTheme):
                 gsettings("set", key, value)
         set_cursor(GSETTINGS["cursor-theme"])
 
+        if have("kwriteconfig6"):
+            settings = kde_settings()
+            if not KDE_SAVED.exists():  # a re-install must not save our own values
+                KDE_SAVED.parent.mkdir(parents=True, exist_ok=True)
+                KDE_SAVED.write_text(json.dumps(
+                    [[group, key, kdeglobals("kreadconfig6", group, key)]
+                     for group, key in settings]))
+            for (group, key), value in settings.items():
+                kdeglobals("kwriteconfig6", group, key, value)
+
         # always restart: a running quickshell may be another theme's bar
         kill("quickshell")
         # without Hyprland's workspace token (see theme.lua's autostart)
@@ -165,5 +207,10 @@ class Theme(StowTheme):
                     gsettings("set", key, value)
             set_cursor(saved.get("cursor-theme", "").strip("'") or "default")
             SAVED.unlink()
+        if KDE_SAVED.exists():
+            for group, key, value in json.loads(KDE_SAVED.read_text()):
+                # "" was unset (or empty) before: remove it
+                kdeglobals("kwriteconfig6", group, key, *([value] if value else ["--delete"]))
+            KDE_SAVED.unlink()
         remove_wallpaper(WALLPAPER)
         super().uninstall()
