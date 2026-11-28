@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Templates as T
 import qs
 import qs.services
 
@@ -173,33 +174,63 @@ PanelWindow {
                 }
             }
 
-            ListView {
-                id: list
+            // the apps, with a Win95 scroll bar down the right
+            Item {
                 width: parent.width
                 height: root.rowHeight * root.visibleRows
-                clip: true
-                model: root.matches
-                currentIndex: root.current
-                boundsBehavior: Flickable.StopAtBounds
-                highlightMoveDuration: 0
 
-                delegate: MenuItem {
-                    required property var modelData
-                    required property int index
-                    width: list.width
-                    height: root.rowHeight
-                    text: modelData.name
-                    icon: modelData.icon
-                    highlighted: index === root.current
-                    onContainsMouseChanged: if (containsMouse) root.current = index
-                    onClicked: root.launch(modelData)
+                ListView {
+                    id: list
+                    width: parent.width - scrollBar.width
+                    height: parent.height
+                    clip: true
+                    model: root.matches
+                    currentIndex: root.current
+                    boundsBehavior: Flickable.StopAtBounds
+                    highlightMoveDuration: 0
+                    T.ScrollBar.vertical: scrollBar
+
+                    delegate: MenuItem {
+                        required property var modelData
+                        required property int index
+                        width: list.width
+                        height: root.rowHeight
+                        text: modelData.name
+                        icon: modelData.icon
+                        highlighted: index === root.current
+                        onContainsMouseChanged: if (containsMouse) root.current = index
+                        onClicked: root.launch(modelData)
+                    }
+
+                    WinText {
+                        visible: root.matches.length === 0
+                        anchors.centerIn: parent
+                        text: "No programs found."
+                        color: Theme.textDisabled
+                    }
                 }
 
-                WinText {
-                    visible: root.matches.length === 0
-                    anchors.centerIn: parent
-                    text: "No programs found."
-                    color: Theme.textDisabled
+                // same as the System Monitor's: a light track with a raised thumb
+                T.ScrollBar {
+                    id: scrollBar
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: 12 * Theme.u
+                    padding: 0
+                    policy: T.ScrollBar.AlwaysOn
+                    minimumSize: 0.1
+
+                    background: Rectangle {
+                        color: Theme.light
+                    }
+                    contentItem: Bevel {
+                        style: "raised"
+                    }
+
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
+                    }
                 }
             }
 
