@@ -18,10 +18,16 @@ index b99f683..59619c2 100644
  pkg_check_modules(deps REQUIRED IMPORTED_TARGET
      hyprland
 diff --git a/hyprbars/barDeco.cpp b/hyprbars/barDeco.cpp
-index 218b809..7f7390f 100644
+index 218b809..2f4625c 100644
 --- a/hyprbars/barDeco.cpp
 +++ b/hyprbars/barDeco.cpp
-@@ -29,6 +29,10 @@
+@@ -24,11 +24,16 @@
+ #include <hyprland/src/event/EventBus.hpp>
+ #include <hyprland/src/layout/LayoutManager.hpp>
+ #include <hyprland/src/render/OpenGL.hpp>
++#include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
+ #include <hyprland/src/state/MonitorState.hpp>
+ 
  #include "globals.hpp"
  #include "BarPassElement.hpp"
  
@@ -32,7 +38,72 @@ index 218b809..7f7390f 100644
  #include <climits>
  
  using namespace Render::GL;
-@@ -368,7 +372,8 @@ void CHyprBar::renderBarTitle(const Vector2D& bufferSize, const float scale) {
+@@ -57,7 +62,15 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
+     m_cRealBarColor->setUpdateCallback([&](auto) { damageEntire(); });
+ }
+ 
++// the bar whose button the cursor is over: it set the pointer cursor, and only
++// it may clear it (another bar seeing the cursor leave it must not)
++static CHyprBar* g_cursorBar = nullptr;
++
+ CHyprBar::~CHyprBar() {
++    if (g_cursorBar == this) {
++        g_cursorBar = nullptr;
++        Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_UNKNOWN);
++    }
+     std::erase(g_pGlobalState->bars, m_self);
+ }
+ 
+@@ -158,6 +171,8 @@ void CHyprBar::onTouchUp(Event::SCallbackInfo& info, ITouch::SUpEvent e) {
+ }
+ 
+ void CHyprBar::onMouseMove(Vector2D coords) {
++    updateButtonCursor();
++
+     // ensure proper redraws of button icons on hover when using hardware cursors
+     if (g_pGlobalState->config.iconOnHover->value())
+         damageOnButtonHover();
+@@ -332,6 +347,39 @@ void CHyprBar::handleMovement() {
+     return;
+ }
+ 
++bool CHyprBar::cursorOnButton(const Vector2D& coords) {
++    const auto BARPADDING       = g_pGlobalState->config.barPadding->value();
++    const auto BARBUTTONPADDING = g_pGlobalState->config.barButtonPadding->value();
++    const auto HEIGHT           = g_pGlobalState->config.barHeight->value();
++    const bool BUTTONSRIGHT     = g_pGlobalState->config.barButtonsAlignment->value() != "left";
++    const auto BARBUF           = Vector2D{assignedBoxGlobal().w, sc<double>(HEIGHT)};
++
++    // the same hit boxes doButtonPress uses
++    float offset = BARPADDING;
++    for (auto& b : g_pGlobalState->buttons) {
++        Vector2D currentPos = Vector2D{(BUTTONSRIGHT ? BARBUF.x - BARBUTTONPADDING - b.size - offset : offset), (BARBUF.y - b.size) / 2.0}.floor();
++        if (VECINRECT(coords, currentPos.x, currentPos.y, currentPos.x + b.size + BARBUTTONPADDING, currentPos.y + b.size))
++            return true;
++        offset += BARBUTTONPADDING + b.size;
++    }
++    return false;
++}
++
++// a hand cursor while over a caption button. Lowest override priority, so a
++// resize edge, drag or other special action still shows its own cursor.
++void CHyprBar::updateButtonCursor() {
++    // cheap geometry first: every bar sees every motion event
++    const bool ON = validMapped(m_pWindow) && !m_bDraggingThis && !m_bDragPending && cursorOnButton(cursorRelativeToBar()) && inputIsValid();
++
++    if (ON && g_cursorBar != this) {
++        g_cursorBar = this;
++        Pointer::Cursor::overrideController->setOverride("pointer", Pointer::Cursor::CURSOR_OVERRIDE_UNKNOWN);
++    } else if (!ON && g_cursorBar == this) {
++        g_cursorBar = nullptr;
++        Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_UNKNOWN);
++    }
++}
++
+ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButtonPadding, Config::INTEGER barHeight, Vector2D COORDS, const bool BUTTONSRIGHT) {
+     //check if on a button
+     float offset = barPadding;
+@@ -368,7 +416,8 @@ void CHyprBar::renderBarTitle(const Vector2D& bufferSize, const float scale) {
      const int  scaledSize        = std::round(SIZE * scale);
      const auto scaledButtonsSize = buttonSizes * scale;
      const auto scaledBarPadding  = BARPADDING * scale;
@@ -42,7 +113,7 @@ index 218b809..7f7390f 100644
      const int  maxWidth          = std::clamp(sc<int>(bufferSize.x - paddingTotal), 0, INT_MAX);
  
      if (m_szLastTitle.empty() || maxWidth < 1) {
-@@ -396,6 +401,102 @@ size_t CHyprBar::getVisibleButtonCount(Config::INTEGER barButtonPadding, Config:
+@@ -396,6 +445,102 @@ size_t CHyprBar::getVisibleButtonCount(Config::INTEGER barButtonPadding, Config:
      return count;
  }
  
@@ -145,7 +216,7 @@ index 218b809..7f7390f 100644
  void CHyprBar::renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a) {
      if (g_pGlobalState->config.buttonsOnHover->value() && !m_bBarHovered)
          return;
-@@ -429,7 +530,10 @@ void CHyprBar::renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const
+@@ -429,7 +574,10 @@ void CHyprBar::renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const
                            scaledButtonSize};
          buttonBox.round();
  
@@ -157,7 +228,7 @@ index 218b809..7f7390f 100644
  
          offset += scaledButtonsPad + scaledButtonSize;
      }
-@@ -463,7 +567,9 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
+@@ -463,7 +611,9 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
          bool       hovering   = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + button.size);
          noScaleOffset += BARBUTTONPADDING + button.size;
  
@@ -168,7 +239,7 @@ index 218b809..7f7390f 100644
              (!button.iconTex || button.iconTex->m_texID == 0 || !button.m_fIconScale.has_value() || std::abs(button.m_fIconScale.value_or(0.F) - scale) > 1e-6);
          if (NEEDICON) {
              // render icon
-@@ -474,16 +580,17 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
+@@ -474,16 +624,17 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
              button.m_fIconScale = scale;
          }
  
@@ -195,7 +266,7 @@ index 218b809..7f7390f 100644
          offset += scaledButtonsPad + scaledButtonSize;
  
          bool currentBit = (m_iButtonHoverState & (1 << i)) != 0;
-@@ -645,7 +752,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
+@@ -645,7 +796,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
          const auto scaledBorderSize  = PWINDOW->presentation().borderSize() * pMonitor->m_scale;
          const auto scaledButtonsSize = buttonSizes * pMonitor->m_scale;
          const auto scaledBarPadding  = BARPADDING * pMonitor->m_scale;
@@ -205,6 +276,19 @@ index 218b809..7f7390f 100644
                                                           std::round(((BARBUF.x - scaledBorderSize) / 2.0 - m_pTextTex->m_size.x / 2.0));
          const auto yOffset           = std::round((BARBUF.y - m_pTextTex->m_size.y) / 2.0);
          CBox       titleBox          = {textBox.x + xOffset, textBox.y + yOffset, m_pTextTex->m_size.x, m_pTextTex->m_size.y};
+diff --git a/hyprbars/barDeco.hpp b/hyprbars/barDeco.hpp
+index 5b6a35e..867126b 100644
+--- a/hyprbars/barDeco.hpp
++++ b/hyprbars/barDeco.hpp
+@@ -97,6 +97,8 @@ class CHyprBar : public IHyprWindowDecoration {
+     void handleUpEvent(Event::SCallbackInfo& info);
+     bool startTopEdgeResize(Event::SCallbackInfo& info, PHLWINDOW window, const Vector2D& coords);
+     void handleMovement();
++    bool cursorOnButton(const Vector2D& coords);
++    void updateButtonCursor();
+     bool doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButtonPadding, Config::INTEGER barHeight, Vector2D COORDS, bool BUTTONSRIGHT);
+ 
+     CBox assignedBoxGlobal();
 diff --git a/hyprbars/globals.hpp b/hyprbars/globals.hpp
 index 2911644..f9cd212 100644
 --- a/hyprbars/globals.hpp
