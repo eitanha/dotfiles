@@ -4,6 +4,5 @@
     "command": "~/.claude/statusline.sh"
   },
   "theme": "dark-ansi",
-  "remoteControlAtStartup": true,
-  "model": "sonnet"
+  "remoteControlAtStartup": true
 }
