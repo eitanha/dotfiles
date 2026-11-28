@@ -9,3 +9,6 @@ common/herdr/.config/herdr/session.json
 common/herdr/.config/herdr/session-snapshots/
 
 __pycache__/
+
+# hyprland-plugins clone, made by themes/windows_95/_hyprbars/hyprbars.py
+themes/windows_95/_hyprbars/upstream/

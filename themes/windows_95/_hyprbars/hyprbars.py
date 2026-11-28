@@ -1,25 +1,32 @@
 #!/usr/bin/env python3
 """hyprbars for the windows_95 theme: hyprland-plugins' hyprbars with
-win95-buttons.patch (square 3D caption buttons with Win95's pixel glyphs) and
-src/ (the 3D window frame), built against the installed Hyprland's headers.
+win95-buttons.patch (square 3D caption buttons with Win95's pixel glyphs, and a
+hand cursor over them) and src/ (the 3D window frame), built against the
+installed Hyprland's headers.
 
 ../theme.py calls build_hyprbars() (`theme set`, and `theme update` at every
-login). The source is always vendor/: upstream's hyprbars/ at one commit,
-kept in this repo so machines that get Hyprland updates as packages only (an
-airgap) can build too. When a build is needed and GitHub is reachable, the
-build first refreshes vendor/ (vendor --build): it fetches the commit hyprpm
-would pick for this Hyprland, and only if the patch applies and it builds
-does that source replace vendor/ (and that build gets installed). Offline,
-or when the fresh source doesn't build, it builds the vendor/ already there.
-Commit vendor/ when it changes, to bring it along.
+login). The source is upstream/: a full clone of hyprland-plugins (gitignored;
+cloned on the first build). It carries every commit, so it builds offline
+too: copy the dotfiles folder to bring it to an airgapped machine.
 
-  python3 themes/windows_95/_hyprbars/hyprbars.py vendor [--build]
+Update: when there's no build for this Hyprland (and patch), rebuild for
+the plugins commit it requires:
+  1. hyprpm.toml's pin for this Hyprland commit, as hyprpm does, else
+  2. upstream's release tag for this Hyprland: v<version>, else (upstream
+     only tags minor releases, and stopped adding pins after 0.56.2; patch
+     releases keep the plugin API) v<major>.<minor>.0, else
+  3. upstream's HEAD (a Hyprland too new to be tagged yet).
+If upstream/ has neither 1 nor 2 it's fetched first (offline: what it has).
+That commit is checked out of upstream/ into a temp worktree, patched (a
+3-way apply, so the patch merges onto code that moved on since it was made),
+built and the copy deleted.
 
-refreshes vendor/ by hand (--build: only if it also builds here).
+  python3 themes/windows_95/_hyprbars/hyprbars.py fetch
+
+fetches upstream/ by hand (say, before taking the dotfiles to an airgap).
 
 Hyprland only loads a plugin built for its exact commit, so a build is per
-Hyprland; vendor/ keeps building as long as the plugin API it uses hasn't
-changed. All source and build dirs are temp dirs, deleted afterwards.
+Hyprland.
 """
 
 import argparse
@@ -39,27 +46,28 @@ sys.path.insert(0, str(HERE.parents[2] / "lib"))
 from dotfiles import HOME, have, in_hyprland, run  # noqa: E402
 
 PLUGINS_REPO = "https://github.com/hyprwm/hyprland-plugins"
-# None: build the plugins commit hyprpm would. A SHA here overrides that for
-# the online source: a temporary workaround for when that commit breaks the
-# build. Clear it once fixed.
+# None: build the plugins commit hyprpm would. A SHA here overrides that: a
+# temporary workaround for when that commit breaks the build. Clear it once
+# fixed.
 PLUGINS_COMMIT: str | None = None
 # bump when the build changes how it builds, to force a rebuild
-BUILD_REV = 3
+BUILD_REV = 4
 PATCH = HERE / "win95-buttons.patch"
 # new files, copied into hyprbars/ (CMake builds every *.cpp there)
 EXTRA_SRC = sorted((HERE / "src").iterdir())
 
-VENDOR = HERE / "vendor"
-VENDOR_SRC = VENDOR / "hyprbars"   # upstream's hyprbars/, untouched
-VENDOR_COMMIT = VENDOR / "COMMIT"  # the hyprland-plugins commit it's from
+# full clone of PLUGINS_REPO (gitignored). Only fetched: builds check their
+# commit out into a temp worktree, never into this one.
+UPSTREAM = HERE / "upstream"
 
 # the build's scratch dirs are made (and removed) in here
 BUILD_CACHE = HOME / ".cache/dotfiles"
 # where earlier versions kept a full clone
 OLD_SRC = BUILD_CACHE / "hyprland-plugins"
 # builds are hyprbars-<hash>.so (Hyprland won't reload a path it already has
-# loaded, so a rebuild needs a new one). CURRENT is read by theme.lua: line 1
-# the build's path, line 2 the Hyprland commit it was built for.
+# loaded, so a rebuild needs a new one), each with a .commit next to it: the
+# plugins commit it was built from. CURRENT is read by theme.lua: line 1 the
+# build's path, line 2 the Hyprland commit it was built for.
 HYPRBARS_DIR = HOME / ".local/share/dotfiles/hyprbars"
 HYPRBARS_CURRENT = HYPRBARS_DIR / "current"
 
@@ -72,6 +80,12 @@ def say(msg: str) -> None:
 
 
 # --- Hyprland ----------------------------------------------------------------
+
+def hyprland_version() -> str:
+    """The installed Hyprland's version, e.g. 0.57.2."""
+    return subprocess.run(["pkg-config", "--modversion", "hyprland"],
+                          capture_output=True, text=True).stdout.strip()
+
 
 def hyprland_commit() -> str:
     """The commit of the installed Hyprland headers (what hyprpm.toml pins
@@ -91,66 +105,106 @@ def hyprland_commit() -> str:
 
 def build_id() -> str:
     """Hash of what a build depends on: the Hyprland headers, our changes and
-    any PLUGINS_COMMIT override. Not the plugins commit picked: that's only
-    resolved when there's no build for this id (so no network otherwise)."""
+    any PLUGINS_COMMIT override."""
     deps = f"{hyprland_commit()} {PLUGINS_COMMIT} {BUILD_REV} ".encode() + PATCH.read_bytes()
     for f in EXTRA_SRC:
         deps += f.name.encode() + f.read_bytes()
     return hashlib.sha256(deps).hexdigest()[:12]
 
 
-def pick_commit(manifest: str, head: str, hyprland: str) -> str:
-    """What hyprpm does: the plugins commit `manifest` (hyprpm.toml) pins for
-    `hyprland`, else `head`, which is newer than every pinned Hyprland."""
-    for pin in tomllib.loads(manifest).get("repository", {}).get("commit_pins", []):
-        if len(pin) == 2 and pin[0] == hyprland:
-            return pin[1]
-    return head
+# --- upstream/ ---------------------------------------------------------------
 
-
-# --- fetching ----------------------------------------------------------------
-
-def online() -> bool:
-    """Whether PLUGINS_REPO answers, quickly: in an airgap, don't hang on it."""
-    try:
-        return subprocess.run(["git", "ls-remote", "--exit-code", PLUGINS_REPO, "HEAD"],
-                              capture_output=True, env=GIT_ENV, timeout=10).returncode == 0
-    except subprocess.TimeoutExpired:
-        return False
-
-
-def git(src: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(src), *args], capture_output=True, text=True,
+def git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(UPSTREAM), *args], capture_output=True, text=True,
                           check=True, env=GIT_ENV).stdout.strip()
 
 
-def sparse_repo(src: Path) -> None:
-    """An empty repo at `src` that checks out just hyprbars/ (and root files)."""
-    run("git", "init", "-q", str(src))
-    git(src, "remote", "add", "origin", PLUGINS_REPO)
-    git(src, "sparse-checkout", "set", "hyprbars")
+def fetch() -> bool:
+    """Clone upstream/ if it's missing, else fetch it. False if GitHub can't
+    be reached (upstream/ is left as it was)."""
+    try:
+        if not (UPSTREAM / ".git").is_dir():
+            say(f"cloning {PLUGINS_REPO} into {UPSTREAM}")
+            shutil.rmtree(UPSTREAM, ignore_errors=True)
+            subprocess.run(["git", "clone", "-q", PLUGINS_REPO, str(UPSTREAM)], check=True,
+                           env=GIT_ENV, timeout=300)
+        else:
+            say("fetching upstream/")
+            subprocess.run(["git", "-C", str(UPSTREAM), "fetch", "-q", "--tags", "origin"], check=True,
+                           env=GIT_ENV, timeout=300)
+            # follow upstream's default branch if it ever changes
+            git("remote", "set-head", "origin", "--auto")
+        return True
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+        say(f"couldn't reach {PLUGINS_REPO} ({e}), upstream/ left as it was")
+        return False
 
 
-def fetch_commit(src: Path, commit: str) -> None:
-    """Check out `commit` in sparse_repo `src`: that one commit, no history."""
-    git(src, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit)
-    git(src, "checkout", "-q", "FETCH_HEAD")
+def has_commit(commit: str) -> bool:
+    return (UPSTREAM / ".git").is_dir() and subprocess.run(
+        ["git", "-C", str(UPSTREAM), "cat-file", "-e", f"{commit}^{{commit}}"],
+        capture_output=True).returncode == 0
 
 
-def fetch_manifest(src: Path) -> tuple[str, str]:
-    """(HEAD's hyprpm.toml, HEAD's commit), fetched into sparse_repo `src`:
-    pick_commit's first two arguments."""
-    git(src, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", "HEAD")
-    return git(src, "show", "FETCH_HEAD:hyprpm.toml"), git(src, "rev-parse", "FETCH_HEAD")
+def pinned(hyprland: str) -> str | None:
+    """The plugins commit upstream/'s hyprpm.toml (at its HEAD) pins for
+    `hyprland`, if it pins one."""
+    try:
+        manifest = tomllib.loads(git("show", "origin/HEAD:hyprpm.toml"))
+    except (subprocess.CalledProcessError, tomllib.TOMLDecodeError):
+        return None
+    for pin in manifest.get("repository", {}).get("commit_pins", []):
+        if len(pin) == 2 and pin[0] == hyprland:
+            return pin[1]
+    return None
+
+
+def tagged(version: str) -> str | None:
+    """The plugins commit upstream/ tags for Hyprland `version`: v<version> if
+    upstream tagged that patch release, else its minor's v<major>.<minor>.0."""
+    m = re.match(r"(\d+)\.(\d+)\.", version + ".")
+    for tag in [f"v{version}"] + ([f"v{m[1]}.{m[2]}.0"] if m else []):
+        try:
+            return git("rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
+        except subprocess.CalledProcessError:
+            pass
+    return None
+
+
+def required_commit(hyprland: str) -> str | None:
+    """The plugins commit to build for `hyprland` (or PLUGINS_COMMIT): its pin,
+    else its release tag, else HEAD. Fetches upstream/ first if it has
+    neither the pin nor the tag. None if it can't be found."""
+    if PLUGINS_COMMIT:
+        if not has_commit(PLUGINS_COMMIT):
+            fetch()
+        return PLUGINS_COMMIT if has_commit(PLUGINS_COMMIT) else None
+
+    version = hyprland_version()
+    def lookup() -> str | None:
+        if pin := pinned(hyprland):
+            return pin
+        if tag := tagged(version):
+            say(f"hyprpm.toml has no pin for Hyprland {version}, using its release tag")
+            return tag
+        return None
+
+    # neither in what upstream/ has: a pin or tag may have been added since,
+    # and else it's HEAD, which should be upstream's latest
+    commit = lookup()
+    if not commit:
+        fetch()
+        commit = lookup()
+    if not commit:
+        try:
+            commit = git("rev-parse", "origin/HEAD")
+        except subprocess.CalledProcessError:
+            return None
+        say(f"no pin or release tag for Hyprland {version}, using upstream's HEAD")
+    return commit if has_commit(commit) else None
 
 
 # --- building ----------------------------------------------------------------
-
-def patch_applies(src: Path, check: bool = False) -> bool:
-    """Apply PATCH to the checkout at `src` (only test it, with check)."""
-    return subprocess.run(["git", "-C", str(src), "apply", *(["--check"] if check else []),
-                           str(PATCH)], capture_output=check).returncode == 0
-
 
 def unloadable(so: Path) -> bool:
     """False if `so` has STB_GNU_UNIQUE symbols: glibc never dlcloses such a
@@ -162,98 +216,54 @@ def unloadable(so: Path) -> bool:
     return " UNIQUE " not in syms
 
 
-def build_tree(src: Path, build: Path, out: Path, what: str) -> bool:
-    """Patch the pristine hyprbars checkout in `src` (a git repo with hyprbars/
-    in it), build it in `build` and copy the result to `out`. `what` names the
-    source in messages."""
-    if not patch_applies(src):
-        say(f"{PATCH.name} doesn't apply to {what}")
-        return False
+def build(commit: str, out: Path) -> bool:
+    """Check `commit` out of upstream/ into a temp worktree, patch it, build
+    it into `out` and delete the copy."""
+    what = f"hyprland-plugins {commit[:12]}"
+    say(f"building {what}")
+    BUILD_CACHE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="hyprbars-build-", dir=BUILD_CACHE) as tmp:
+        src = Path(tmp, "src")
+        git("worktree", "add", "-q", "--detach", str(src), commit)
+        try:
+            built = build_tree(src, Path(tmp, "build"), what)
+            if not built:
+                return False
+            out.parent.mkdir(parents=True, exist_ok=True)
+            tmp_out = out.with_suffix(".tmp")
+            tmp_out.write_bytes(built.read_bytes())
+            tmp_out.replace(out)
+        finally:
+            git("worktree", "remove", "--force", str(src))
+    out.with_suffix(".commit").write_text(commit + "\n")
+    return True
+
+
+def build_tree(src: Path, build_dir: Path, what: str) -> Path | None:
+    """Patch the worktree `src` and build its hyprbars/ in `build_dir`. The
+    built .so, or None."""
+    # 3-way: the patch's base blobs are in upstream/, so it merges onto a
+    # commit whose code has moved on from the one it was made against
+    if subprocess.run(["git", "-C", str(src), "apply", "-3", str(PATCH)]).returncode != 0:
+        say(f"{PATCH.name} doesn't merge onto {what}: rebase it (or set PLUGINS_COMMIT "
+            "to a commit it applies to)")
+        return None
     for f in EXTRA_SRC:
         shutil.copy(f, src / "hyprbars" / f.name)
     try:
         # outside hyprbars/: its CMakeLists globs *.cpp recursively, so a build
         # dir inside it would link CMake's own probe files into the .so
-        run("cmake", "-S", str(src / "hyprbars"), "-B", str(build), "-DCMAKE_BUILD_TYPE=Release")
-        run("cmake", "--build", str(build), "-j")
+        run("cmake", "-S", str(src / "hyprbars"), "-B", str(build_dir), "-DCMAKE_BUILD_TYPE=Release")
+        run("cmake", "--build", str(build_dir), "-j")
     except subprocess.CalledProcessError as e:
         say(f"hyprbars build failed at {what} ({e})")
-        return False
-    built = build / "libhyprbars.so"
+        return None
+    built = build_dir / "libhyprbars.so"
     if not unloadable(built):
         say(f"hyprbars build at {what} has STB_GNU_UNIQUE symbols, so Hyprland "
             "couldn't unload it (and would crash on a later reload)")
-        return False
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(".tmp")
-    tmp.write_bytes(built.read_bytes())
-    tmp.replace(out)
-    return True
-
-
-def scratch() -> tempfile.TemporaryDirectory:
-    """A temp dir for one source + build; deleted on exit, built or not."""
-    BUILD_CACHE.mkdir(parents=True, exist_ok=True)
-    return tempfile.TemporaryDirectory(prefix="hyprbars-build-", dir=BUILD_CACHE)
-
-
-def build_from(snapshot: Path, out: Path, what: str) -> bool:
-    """Build a pristine hyprbars/ dir `snapshot` into `out` (see build_tree)."""
-    with scratch() as tmp:
-        src = Path(tmp, "src")
-        run("git", "init", "-q", str(src))  # for git apply
-        shutil.copytree(snapshot, src / "hyprbars")
-        return build_tree(src, Path(tmp, "build"), out, what)
-
-
-def vendor(out: Path | None = None) -> str | None:
-    """Refresh vendor/ from GitHub: hyprbars/ at the commit hyprpm would pick
-    for this Hyprland (or PLUGINS_COMMIT). With `out`, also build it into
-    `out`. vendor/ is only replaced once the patch applies (and it built).
-    The commit vendored, or None (vendor/ left as it was)."""
-    if not online():
-        say("hyprland-plugins unreachable, vendor/ left as it was")
         return None
-    with scratch() as tmp:
-        src = Path(tmp, "src")
-        try:
-            sparse_repo(src)
-            commit = PLUGINS_COMMIT or pick_commit(*fetch_manifest(src), hyprland_commit())
-            fetch_commit(src, commit)
-        except (subprocess.CalledProcessError, tomllib.TOMLDecodeError) as e:
-            say(f"couldn't fetch hyprland-plugins ({e}), vendor/ left as it was")
-            return None
-        what = f"hyprland-plugins {commit[:12]}"
-        if not patch_applies(src, check=True):
-            say(f"{PATCH.name} doesn't apply to {what}; rebase it (or set PLUGINS_COMMIT "
-                "to a commit it applies to). vendor/ left as it was")
-            return None
-        if out and not build_from(src / "hyprbars", out, what):
-            say("vendor/ left as it was")
-            return None
-        if vendored_commit() != commit:
-            say(f"vendored {what}; commit {VENDOR}/ to bring it along")
-        shutil.rmtree(VENDOR, ignore_errors=True)
-        shutil.copytree(src / "hyprbars", VENDOR_SRC)
-        VENDOR_COMMIT.write_text(commit + "\n")
-    return commit
-
-
-def vendored_commit() -> str | None:
-    try:
-        return VENDOR_COMMIT.read_text().strip() if VENDOR_SRC.is_dir() else None
-    except OSError:
-        return None
-
-
-def build_vendored(so: Path) -> str | None:
-    """Build vendor/ as it is into `so`. Its commit, or None."""
-    commit = vendored_commit()
-    if not commit:
-        say(f"no vendored hyprbars source in {VENDOR}")
-        return None
-    say(f"building the vendored hyprland-plugins {commit[:12]}")
-    return commit if build_from(VENDOR_SRC, so, f"vendored hyprland-plugins {commit[:12]}") else None
+    return built
 
 
 def build_hyprbars() -> bool:
@@ -263,7 +273,7 @@ def build_hyprbars() -> bool:
     if missing:
         say(f"no title bars, missing {', '.join(missing)}")
         return False
-    # earlier versions kept a full clone here; builds no longer keep any source
+    # earlier versions kept a full clone here
     shutil.rmtree(OLD_SRC, ignore_errors=True)
     if PLUGINS_COMMIT:
         say(f"PLUGINS_COMMIT override in effect ({PLUGINS_COMMIT[:12]}), "
@@ -273,15 +283,12 @@ def build_hyprbars() -> bool:
 
     if not so.exists():
         say("building hyprbars (title bars)...")
-        # refresh vendor/ and build it in one go; else build what vendor/ has
-        commit = vendor(so) or build_vendored(so)
-        if not commit:
+        commit = required_commit(hyprland)
+        if not commit or not build(commit, so):
             say(f"no title bars: hyprbars couldn't be built for Hyprland {hyprland[:12]}. "
-                "On a machine with network (rebasing the patch if needed), run `theme update`, "
-                "commit vendor/ and bring the dotfiles over")
+                "Run `theme update` on a machine with network (rebasing the patch if "
+                "needed) and bring the dotfiles folder over with upstream/")
             return False
-        # which upstream commit this build is, for when it misbehaves
-        so.with_suffix(".commit").write_text(commit + "\n")
 
     HYPRBARS_CURRENT.write_text(f"{so}\n{hyprland}\n")
     # older builds: unload before the reload that loads `so`, so the two are
@@ -298,15 +305,11 @@ def build_hyprbars() -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description="windows_95's hyprbars")
     sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("vendor", help="refresh vendor/ from GitHub (needs network)")
-    p.add_argument("--build", action="store_true", help="only if it also builds here")
+    sub.add_parser("fetch", help="clone or fetch upstream/ (needs network)")
     sub.add_parser("build", help="what `theme set` does: build for this Hyprland if needed")
     args = parser.parse_args()
-    if args.command == "vendor":
-        if not args.build:
-            return 0 if vendor() else 1
-        with scratch() as tmp:
-            return 0 if vendor(Path(tmp, "test.so")) else 1
+    if args.command == "fetch":
+        return 0 if fetch() else 1
     return 0 if build_hyprbars() else 1
 
 
