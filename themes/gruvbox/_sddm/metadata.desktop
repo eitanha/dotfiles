@@ -1,6 +1,6 @@
 [SddmGreeterTheme]
 Name=dotfiles (gruvbox)
-Description=A gruvbox-light poster: big clock and login form, the hat-man sun in a perspective frame
+Description=A getty-style console login in gruvbox dark: tty-clock, ASCII hat-man sun
 Type=sddm-theme
 Version=2.0
 MainScript=Main.qml

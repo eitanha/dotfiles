@@ -83,8 +83,8 @@ and made the greeter (`/etc/sddm.conf.d/dotfiles.conf`, plus any `Current=` / `I
 astronaut setup.sh's `virtualkbd.conf` is removed).
 Symlinks in it are copied as the files they point to, which lets it reuse the theme's wallpaper, fonts and icons.
 
-- **gruvbox**: its own QML, a gruvbox-light poster: a big Electroharmonix clock and the
-  login form on the left, the wallpaper's hat-man sun (`emblem.png`) in a perspective frame on the right.
+- **gruvbox**: its own QML, a getty-style console login in gruvbox dark: the wallpaper's
+  hat-man sun as ASCII art (`art.js`), a tty-clock and a rounded console box (F1-F4: power).
 - **windows_95**: its own QML, the "Welcome to Windows" logon dialog.
 
 A theme can instead ship only a config laid over a theme installed on the system

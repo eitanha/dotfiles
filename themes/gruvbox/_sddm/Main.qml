@@ -1,9 +1,17 @@
-// gruvbox's login screen: a gruvbox-light poster. A big clock and the login
-// form on the left, the wallpaper's hat-man sun (emblem.png, cut out of
-// ../cever.png) rising out of a perspective frame on the right. Installed as
-// an SDDM theme by `theme set gruvbox` (lib/dotfiles.py install_sddm).
+// gruvbox's login screen: a getty-style console login in gruvbox dark. On the
+// left the wallpaper's hat-man sun as ASCII art (art.js), on the right a big
+// tty-clock over a rounded console box:
+//
+//   ╭─ login ────────────────────────╮
+//   │ Username: blahberi             │
+//   │ Password: ********█            │
+//   │ Session:  ‹ Hyprland ›         │
+//   ╰─ F1 shutdown  F2 reboot  ... ──╯
+//
+// Installed as an SDDM theme by `theme set gruvbox` (lib/dotfiles.py install_sddm).
 
 import QtQuick
+import "art.js" as Art
 
 Rectangle {
     id: root
@@ -14,29 +22,42 @@ Rectangle {
     // the layout is drawn on a 1920x1080 grid, scaled to fit and centered
     readonly property real s: Math.min(width / 1920, height / 1080)
     readonly property real y0: (height - 1080 * s) / 2
-    readonly property string family: electro.status === FontLoader.Ready ? electro.name : "Liberation Sans"
+    readonly property string mono: "JetBrains Mono"
+    // JetBrains Mono's coding ligatures off: its `***` lifts the middle star
+    readonly property var noLigatures: ({ "liga": 0, "calt": 0 })
+    // whole pixel sizes: fractional ones render glyphs unevenly (one * taller than the next)
+    readonly property int fontSize: Math.round(20 * s)
+    readonly property real cw: cell.advanceWidth          // one character cell
     property bool busy: false
     property bool failed: false
 
     QtObject {
         id: pal
-        readonly property color bg: "#fbf1c7"       // gruvbox light bg0
-        readonly property color shade: "#ebdbb2"    // bg1
-        readonly property color field: "#d5c4a1"    // bg2
-        readonly property color fg: "#282828"
-        readonly property color fg1: "#3c3836"
-        readonly property color dim: "#7c6f64"
-        readonly property color red: "#cc241d"
+        readonly property color bg: "#282828"
+        readonly property color bg1: "#3c3836"
+        readonly property color bg2: "#504945"
+        readonly property color fg: "#ebdbb2"
+        readonly property color gray: "#928374"
+        readonly property color red: "#fb4934"
+        readonly property color green: "#b8bb26"
+        readonly property color yellow: "#fabd2f"
+        readonly property color aqua: "#8ec07c"
+        readonly property color orange: "#d65d0e"
     }
 
-    FontLoader { id: electro; source: "Electroharmonix.otf" }
+    // TextMetrics, not FontMetrics.advanceWidth(): a method call in a binding isn't
+    // re-run when the font changes, so it'd stay at the size the greeter started at
+    TextMetrics { id: cell; font.family: root.mono; font.pixelSize: root.fontSize; text: "m" }
+    // where the values start, so they line up in one column after the labels
+    TextMetrics { id: longestLabel; font: cell.font; text: "Username:" }
+    readonly property real valueX: longestLabel.advanceWidth + root.cw
 
     function logIn() {
         if (busy || user.text === "")
             return
         busy = true
         failed = false
-        sddm.login(user.text, password.text, session.currentIndex)
+        sddm.login(user.text, password.text, session.index)
     }
 
     Connections {
@@ -44,242 +65,299 @@ Rectangle {
         function onLoginFailed() {
             root.busy = false
             root.failed = true
-            password.clear()
+            password.text = ""
             password.forceActiveFocus()
-            shake.restart()
         }
         function onLoginSucceeded() { root.busy = false }
     }
 
-    // --- the left column: clock, form, power, session ---------------------------
+    // cells twice as tall as wide, the proportions the art was cut for
+    component ArtLayer: Text {
+        id: layer
+        property var lines: []
+        text: lines.join("\n")
+        font.family: root.mono
+        font.pixelSize: Math.round(10 * root.s)
+        renderType: Text.NativeRendering
+        font.features: root.noLigatures
+        lineHeightMode: Text.FixedHeight
+        lineHeight: Math.round(2 * artCell.advanceWidth)
+        TextMetrics { id: artCell; font: layer.font; text: "m" }
+    }
 
-    Item {
-        id: column
-        width: 384 * root.s
-        height: 1080 * root.s
-        x: Math.round(root.width * 0.2 - width / 2)
-        y: root.y0
+    component Mono: Text {
+        font.family: root.mono
+        font.pixelSize: root.fontSize
+        renderType: Text.NativeRendering
+        font.features: root.noLigatures
+        color: pal.fg
+    }
 
-        Text {
-            id: clock
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 150 * root.s
-            font.family: root.family
-            font.pixelSize: 150 * root.s
-            color: pal.fg
+    // --- the poster: `cever` --------------------------------------------------
+
+    Column {
+        id: poster
+        x: Math.round(root.width * 0.31 - art.width / 2)
+        y: Math.round(root.y0 + 540 * root.s - height / 2)
+        spacing: art.lineHeight * 0.6
+
+        Mono {
+            font.pixelSize: root.fontSize
+            textFormat: Text.StyledText
+            text: "<font color='" + pal.aqua + "'>~</font> <font color='" + pal.green
+                  + "'>❯</font> cever"
         }
 
-        Text {
-            id: day
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 318 * root.s
-            font.family: root.family
-            font.pixelSize: 30 * root.s
-            font.capitalization: Font.AllUppercase
-            color: pal.fg
-        }
-
+        // two layers on one grid: the sun, and the silhouette hatched in it
         Item {
-            id: form
-            y: 572 * root.s
-            width: parent.width
-            height: 174 * root.s
-
-            Field {
-                id: user
-                s: root.s; pal: pal; family: root.family
-                width: parent.width
-                icon: "user"
-                placeholder: "Username"
-                text: userModel.lastUser
-                onAccepted: password.forceActiveFocus()
-                KeyNavigation.tab: password
-            }
-
-            Field {
-                id: password
-                s: root.s; pal: pal; family: root.family
-                y: 54 * root.s
-                width: parent.width
-                icon: "lock"
-                placeholder: "Password"
-                echoMode: TextInput.Password
-                onAccepted: root.logIn()
-                onTextChanged: if (text !== "") root.failed = false
-                KeyNavigation.tab: login
-            }
-
-            Text {
-                id: statusText
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 102 * root.s
-                font.family: root.family
-                font.pixelSize: 13 * root.s
-                font.capitalization: Font.AllUppercase
-                color: pal.red
-                text: root.failed ? "Login failed" : keyboard.capsLock ? "Caps lock is on" : ""
-            }
-
-            FocusScope {
-                id: login
-                y: 138 * root.s
-                width: parent.width
-                height: 36 * root.s
-                activeFocusOnTab: true
-                KeyNavigation.tab: powerRow.children[0]
-
-                readonly property bool lit: loginMouse.containsMouse || activeFocus
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: login.lit ? pal.red : pal.fg1
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                }
-                Text {
-                    anchors.centerIn: parent
-                    text: root.busy ? "Logging in" : "Login"
-                    font.family: root.family
-                    font.pixelSize: 16 * root.s
-                    font.capitalization: Font.AllUppercase
-                    color: pal.bg
-                }
-                MouseArea {
-                    id: loginMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.logIn()
-                }
-                Keys.onSpacePressed: root.logIn()
-                Keys.onReturnPressed: root.logIn()
-                Keys.onEnterPressed: root.logIn()
-            }
-
-            // wrong password: the form shakes its head
-            SequentialAnimation {
-                id: shake
-                loops: 2
-                NumberAnimation { target: form; property: "x"; to: -12 * root.s; duration: 45 }
-                NumberAnimation { target: form; property: "x"; to: 12 * root.s; duration: 90 }
-                NumberAnimation { target: form; property: "x"; to: 0; duration: 45 }
-            }
-        }
-
-        Row {
-            id: powerRow
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 878 * root.s
-            spacing: 6 * root.s
-
-            PowerButton {
-                s: root.s; pal: pal; family: root.family
-                icon: "power"; text: "Shutdown"
-                visible: sddm.canPowerOff
-                onClicked: sddm.powerOff()
-            }
-            PowerButton {
-                s: root.s; pal: pal; family: root.family
-                icon: "reboot"; text: "Reboot"
-                visible: sddm.canReboot
-                onClicked: sddm.reboot()
-            }
-            PowerButton {
-                s: root.s; pal: pal; family: root.family
-                icon: "suspend"; text: "Suspend"
-                visible: sddm.canSuspend
-                onClicked: sddm.suspend()
-            }
-            PowerButton {
-                s: root.s; pal: pal; family: root.family
-                icon: "hibernate"; text: "Hibernate"
-                visible: sddm.canHibernate
-                onClicked: sddm.hibernate()
-            }
-        }
-
-        SessionPicker {
-            id: session
-            s: root.s; pal: pal; family: root.family
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 998 * root.s
-            model: sessionModel
-            currentIndex: sessionModel.lastIndex
-            KeyNavigation.tab: user
+            width: art.width
+            height: art.height
+            ArtLayer { id: art; lines: Art.sun; color: pal.red }
+            ArtLayer { lines: Art.figure; color: pal.bg2 }
         }
     }
 
-    // --- the right side: the sun in a perspective frame -------------------------
+    // --- the console ------------------------------------------------------------
 
     Item {
-        id: art
-        readonly property real side: 660 * root.s
-        width: side
-        height: side
-        x: Math.round(root.width * 0.69 - side / 2)
-        y: Math.round(root.y0 + 540 * root.s - side / 2)
+        id: console_
+        x: Math.round(root.width * 0.62)
+        y: root.y0
+        width: 46 * root.cw
+        height: 1080 * root.s
 
-        // a print's offset shadow
-        Rectangle {
-            x: 26 * root.s
-            y: 26 * root.s
-            width: art.side
-            height: art.side
-            color: pal.shade
+        BlockClock {
+            id: clock
+            y: 330 * root.s
+            p: Math.round(26 * root.s)
+            color: pal.yellow
+            shadow: pal.orange
         }
 
-        Rectangle { anchors.fill: parent; color: pal.bg }
+        Mono {
+            id: day
+            y: clock.y + clock.height + 26 * root.s
+            color: pal.gray
+        }
 
-        // a tunnel of squares receding to a vanishing point above center
-        Canvas {
-            id: tunnel
-            anchors.fill: parent
-            onWidthChanged: requestPaint()
-            onPaint: {
-                const g = getContext("2d")
-                const w = width, s = root.s
-                const vx = w / 2, vy = w * 0.44
-                // depth d in [0, 1): a square shrunk toward (vx, vy)
-                const ring = d => [vx * d, vy * d, w - (w - vx) * d - vx * d, w - (w - vy) * d - vy * d]
-                const depths = [0, 0.03, 0.2, 0.36, 0.5, 0.61, 0.7, 0.77]
-                g.reset()
-                g.strokeStyle = pal.fg1
-                g.lineJoin = "miter"
-                depths.forEach((d, i) => {
-                    const [x, y, rw, rh] = ring(d)
-                    g.lineWidth = (i === 0 ? 4 : 1.5) * s
-                    g.strokeRect(x, y, rw, rh)
-                })
-                // rays from the frame to the innermost square
-                const inner = depths[depths.length - 1], n = 6
-                g.lineWidth = 1.5 * s
-                g.beginPath()
-                for (let i = 0; i <= n; i++) {
-                    const t = i / n
-                    for (const [px, py] of [[t * w, 0], [t * w, w], [0, t * w], [w, t * w]]) {
-                        const ox = px + (vx - px) * depths[1], oy = py + (vy - py) * depths[1]
-                        g.moveTo(ox, oy)
-                        g.lineTo(px + (vx - px) * inner, py + (vy - py) * inner)
-                    }
-                }
-                g.stroke()
+        // the box: a rounded frame, its title and keys set into the border
+        Item {
+            id: box
+            y: day.y + day.height + 40 * root.s
+            width: parent.width
+            height: lines.height + 4.5 * root.cw
+
+            Rectangle {
+                anchors.fill: parent
+                radius: root.cw
+                color: "transparent"
+                border.width: Math.max(1, 2 * root.s)
+                border.color: pal.gray
             }
-        }
 
-        // the sun and the hat-man, rising from the frame's bottom edge
-        Image {
-            source: "emblem.png"
-            width: art.side * 0.72
-            height: width * sourceSize.height / sourceSize.width
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: -2 * root.s
-            mipmap: true
-            smooth: true
+            Mono {
+                x: 2 * root.cw
+                anchors.verticalCenter: parent.top
+                leftPadding: root.cw / 2; rightPadding: root.cw / 2
+                text: "login"
+                color: pal.yellow
+                font.bold: true
+                Rectangle { anchors.fill: parent; color: pal.bg; z: -1 }
+            }
+
+            Rectangle {
+                x: 2 * root.cw
+                anchors.verticalCenter: parent.bottom
+                width: keys.width + root.cw
+                height: keys.height
+                color: pal.bg
+            }
+            Row {
+                id: keys
+                x: 2.5 * root.cw
+                anchors.verticalCenter: parent.bottom
+                spacing: root.cw
+                Key { key: "F1"; label: "shutdown"; shown: sddm.canPowerOff; onActivated: sddm.powerOff() }
+                Key { key: "F2"; label: "reboot"; shown: sddm.canReboot; onActivated: sddm.reboot() }
+                Key { key: "F3"; label: "suspend"; shown: sddm.canSuspend; onActivated: sddm.suspend() }
+                Key { key: "F4"; label: "hibernate"; shown: sddm.canHibernate; onActivated: sddm.hibernate() }
+            }
+
+            Column {
+                id: lines
+                x: 2 * root.cw
+                y: 2 * root.cw
+                width: parent.width - 4 * root.cw
+                spacing: root.fontSize * 0.45
+
+                Prompt {
+                    id: user
+                    label: "Username:"
+                    text: userModel.lastUser
+                    onAccepted: password.forceActiveFocus()
+                    KeyNavigation.tab: password
+                }
+                Prompt {
+                    id: password
+                    label: "Password:"
+                    echoMode: TextInput.Password
+                    onAccepted: root.logIn()
+                    onTextChanged: if (text !== "") root.failed = false
+                    KeyNavigation.tab: session
+                }
+                Mono {
+                    color: pal.red
+                    text: root.busy ? "" : root.failed ? "Login incorrect"
+                                     : keyboard.capsLock ? "Caps Lock is on" : ""
+                    // keep the line when empty (a positioner skips a 0-width item), so the box doesn't jump
+                    width: lines.width
+                    height: root.fontSize * 1.3
+                }
+
+                // Session: ‹ Hyprland ›, ←/→ or a click to change it
+                FocusScope {
+                    id: session
+                    property int index: sessionModel.lastIndex
+                    property var names: []
+                    width: lines.width
+                    height: sessionText.height
+                    activeFocusOnTab: true
+                    KeyNavigation.tab: user
+
+                    // sessionModel has no display role: read the names off a Repeater
+                    Repeater {
+                        model: sessionModel
+                        Item {
+                            required property int index
+                            required property string name
+                            Component.onCompleted: {
+                                const names = session.names.slice()
+                                names[index] = name
+                                session.names = names
+                            }
+                        }
+                    }
+
+                    Mono { text: "Session:"; color: pal.aqua }
+                    // ‹    name    ›: the arrows stay put at both ends of the line, the
+                    // name is centered between them (cut short with … if too long)
+                    Item {
+                        id: sessionText
+                        x: root.valueX
+                        width: session.width - x
+                        height: sessionName.height
+                        readonly property color arrow: session.activeFocus || sessionMouse.containsMouse
+                                                       ? pal.yellow : pal.gray
+                        Mono { id: leftArrow; text: "‹"; color: sessionText.arrow }
+                        Mono {
+                            id: sessionName
+                            x: leftArrow.width + root.cw
+                            width: parent.width - 2 * x
+                            horizontalAlignment: Text.AlignHCenter
+                            text: session.names[session.index] ?? ""
+                            elide: Text.ElideRight
+                        }
+                        Mono { anchors.right: parent.right; text: "›"; color: sessionText.arrow }
+                    }
+                    MouseArea {
+                        id: sessionMouse
+                        anchors.fill: sessionText
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: event => session.step(event.button === Qt.RightButton ? -1 : 1)
+                    }
+                    function step(by) {
+                        if (names.length > 0)
+                            index = (index + by + names.length) % names.length
+                    }
+                    Keys.onLeftPressed: step(-1)
+                    Keys.onRightPressed: step(1)
+                    Keys.onReturnPressed: root.logIn()
+                    Keys.onEnterPressed: root.logIn()
+                }
+            }
         }
     }
 
-    // --- clock ------------------------------------------------------------------
+    // `label: text█`, the block cursor blinking on the focused line
+    component Prompt: FocusScope {
+        id: prompt
+        property string label
+        property alias text: input.text
+        property alias echoMode: input.echoMode
+        signal accepted()
+        width: lines.width
+        height: input.height
+        activeFocusOnTab: true
+
+        Mono {
+            id: labelText
+            text: prompt.label
+            color: pal.aqua
+        }
+        TextInput {
+            id: input
+            focus: true
+            x: root.valueX
+            width: prompt.width - x
+            clip: true
+            font.family: root.mono
+            font.pixelSize: root.fontSize
+            renderType: Text.NativeRendering
+            font.features: root.noLigatures
+            color: pal.fg
+            selectionColor: pal.bg1
+            selectedTextColor: pal.fg
+            passwordCharacter: "*"
+            selectByMouse: true
+            onAccepted: prompt.accepted()
+            cursorDelegate: Rectangle {
+                width: root.cw
+                color: pal.fg
+                visible: input.activeFocus
+                opacity: blink.on ? 1 : 0
+            }
+            onTextChanged: blink.restart()
+            onCursorPositionChanged: blink.restart()
+            Timer {
+                id: blink
+                property bool on: true
+                interval: 530
+                repeat: true
+                running: input.activeFocus
+                onRunningChanged: on = true
+                onTriggered: on = !on
+                function restart() { on = true; if (running) { stop(); start() } }
+            }
+        }
+    }
+
+    // `F1 shutdown`: the key also works from the keyboard
+    component Key: Text {
+        id: k
+        property string key
+        property string label
+        property bool shown: true
+        signal activated()
+        visible: shown
+        font.family: root.mono
+        font.pixelSize: Math.round(root.fontSize * 0.75)
+        renderType: Text.NativeRendering
+        font.features: root.noLigatures
+        textFormat: Text.StyledText
+        readonly property bool lit: keyMouse.containsMouse
+        text: "<font color='" + (lit ? pal.red : pal.yellow) + "'>" + key + "</font> "
+              + "<font color='" + (lit ? pal.red : pal.gray) + "'>" + label + "</font>"
+        MouseArea {
+            id: keyMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: k.activated()
+        }
+        Shortcut { sequence: k.key; enabled: k.shown; onActivated: k.activated() }
+    }
 
     Timer {
         interval: 1000
@@ -289,7 +367,7 @@ Rectangle {
         onTriggered: {
             const now = new Date()
             clock.text = Qt.formatTime(now, "HH:mm")
-            day.text = Qt.formatDate(now, "dddd d")
+            day.text = Qt.formatDate(now, "dddd, d MMMM yyyy")
         }
     }
 
