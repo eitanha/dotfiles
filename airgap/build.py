@@ -3,9 +3,9 @@
 for an airgapped Arch machine.
 
   airgap/build.py build <dest>    fill (or update) <dest>: dotfiles/, packages/, README.md
-  airgap/build.py check           which commands the configs run that deps.md doesn't cover
+  airgap/build.py check           which commands the configs run that deps.toml doesn't cover
 
-What goes in comes from airgap/deps.md. Each listed package is one of:
+What goes in comes from airgap/deps.toml. Each listed package is one of:
   official   in the official repos (the airgap's mirror has it): only listed
              in the README and in the dotfiles-deps meta-package
   custom     airgap/pkgbuilds/<name>/ (dotfiles-nvim-bundle)
@@ -37,13 +37,14 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-DEPS = HERE / "deps.md"
+DEPS = HERE / "deps.toml"
 PKGBUILDS = HERE / "pkgbuilds"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "dotfiles-airgap"
 STATE = CACHE / "state.json"
@@ -88,24 +89,43 @@ def rmtree(path: Path) -> None:
         shutil.rmtree(path)
 
 
-# --- deps.md -----------------------------------------------------------------
-
-ITEM = re.compile(r"^\s*[-*]\s+`?([a-z0-9][a-z0-9@._+-]*)`?")
-
+# --- deps.toml ----------------------------------------------------------------
 
 def read_deps() -> tuple[list[str], list[str], set[str]]:
-    """deps.md's (pacman packages, extra Mason packages, commands `check` ignores)."""
-    pkgs, mason, ignored, section = [], [], set(), ""
-    for line in DEPS.read_text().splitlines():
-        if line.startswith("#"):
-            section = line.lstrip("#").strip().lower()
-        elif m := ITEM.match(line):
-            if "mason" in section:
-                mason.append(m[1])
-            elif "ignore" in section:
-                ignored.add(m[1])
-            else:
-                pkgs.append(m[1])
+    """deps.toml's (pacman packages, extra Mason packages as name or
+    name@version, commands `check` ignores). Anything it doesn't expect is an
+    error, so a typo can't silently change what a line means."""
+    try:
+        data = tomllib.loads(DEPS.read_text())
+    except tomllib.TOMLDecodeError as e:
+        die(f"{DEPS.name}: {e}")
+
+    def table(value, where: str) -> dict:
+        if not isinstance(value, dict):
+            die(f"{DEPS.name}: [{where}] must be a table")
+        return value
+
+    if unknown := set(data) - {"packages", "mason", "ignore"}:
+        die(f"{DEPS.name}: unknown section(s) {', '.join(sorted(unknown))} "
+            "(expected [packages.<group>], [mason], [ignore])")
+    pkgs: list[str] = []
+    for group, entries in table(data.get("packages", {}), "packages").items():
+        for name, note in table(entries, f"packages.{group}").items():
+            if not isinstance(note, str):
+                die(f"{DEPS.name}: [packages.{group}] {name} must be a note string, "
+                    f"not {type(note).__name__} (a group can't hold groups)")
+            if name in pkgs:
+                die(f"{DEPS.name}: {name} is listed twice")
+            pkgs.append(name)
+    mason: list[str] = []
+    for name, spec in table(data.get("mason", {}), "mason").items():
+        if isinstance(spec, str):
+            mason.append(name)
+        elif isinstance(spec, dict) and set(spec) <= {"version", "note"} and isinstance(spec.get("version", ""), str):
+            mason.append(f"{name}@{spec['version']}" if spec.get("version") else name)
+        else:
+            die(f'{DEPS.name}: [mason] {name} must be "note" or {{ version = "...", note = "..." }}')
+    ignored = set(table(data.get("ignore", {}), "ignore"))
     return pkgs, mason, ignored
 
 
@@ -172,7 +192,7 @@ class Plan:
     """What to put on the drive."""
 
     def __init__(self):
-        self.listed: list[str] = []           # deps.md, in order
+        self.listed: list[str] = []           # deps.toml, in order
         self.official: set[str] = set()       # needed at runtime
         self.build_tools: set[str] = set()    # official, only to build custom/AUR
         self.custom: dict[str, list[str]] = {}  # name -> its custom/AUR deps
@@ -197,12 +217,12 @@ class Plan:
 
 
 def resolve(names: list[str]) -> Plan:
-    """Sort deps.md's packages, and everything custom/AUR ones depend on,
+    """Sort deps.toml's packages, and everything custom/AUR ones depend on,
     into official / custom / AUR, breadth-first (one AUR query per level)."""
     plan = Plan()
     plan.listed = names
     custom = {d.name for d in PKGBUILDS.iterdir() if (d / "PKGBUILD").is_file()} if PKGBUILDS.is_dir() else set()
-    # (dep, needed at runtime?, pkgbase that needs it or None for deps.md)
+    # (dep, needed at runtime?, pkgbase that needs it or None for deps.toml)
     level: list[tuple[str, bool, str | None]] = [(n, True, None) for n in names]
     unresolved: list[str] = []
 
@@ -468,6 +488,10 @@ def build_nvim_data(dest: Path, mason_extra: list[str]) -> bool:
                            env=env, stdin=subprocess.DEVNULL, timeout=3600)
         print(flush=True)
         if r.returncode != 0:
+            mason_log = root / "state/nvim/mason.log"
+            if mason_log.is_file():
+                say(f"{NVIM_BUNDLE}: last lines of Mason's log:")
+                print("\n".join(mason_log.read_text().splitlines()[-25:]), flush=True)
             return False
     nvim = data / "nvim"
     for junk in ("mason/staging", "lazy/readme", "log"):
@@ -515,12 +539,12 @@ def pack_nvim_bundle(state: dict, mason_extra: list[str], verify: bool) -> Path 
 
 
 META_PKGBUILD = """\
-# Meta-package: everything the dotfiles need (airgap/deps.md). Generated by
-# airgap/build.py; edit deps.md, not this.
+# Meta-package: everything the dotfiles need (airgap/deps.toml). Generated by
+# airgap/build.py; edit deps.toml, not this.
 pkgname={name}
 pkgver={pkgver}
 pkgrel={pkgrel}
-pkgdesc="Everything the dotfiles need (generated from airgap/deps.md)"
+pkgdesc="Everything the dotfiles need (generated from airgap/deps.toml)"
 arch=('any')
 license=('custom')
 depends=({depends})
@@ -601,7 +625,7 @@ def update_packages(dest: Path, tarballs: list[Path]) -> list[str]:
 README = """\
 # Dotfiles airgap bundle
 
-Generated by `airgap/build.py` on {date}. Edit `airgap/deps.md` and the script, not this file.
+Generated by `airgap/build.py` on {date}. Edit `airgap/deps.toml` and the script, not this file.
 
 ```
 dotfiles/   the dotfiles repo (with .git and the hyprland-plugins clone the
@@ -701,7 +725,7 @@ def write_readme(dest: Path, plan: Plan, built: dict[str, Path]) -> None:
     rows = []
     for b in order:
         if b == META:
-            why = "meta-package: depends on everything in airgap/deps.md"
+            why = "meta-package: depends on everything in airgap/deps.toml"
         elif b in plan.aur:
             why = plan.aur[b].get("Description", "")
             if b not in plan.listed and plan.aur[b]["Name"] not in plan.listed:
@@ -724,7 +748,7 @@ def cmd_build(args) -> None:
         die(f"{dest} isn't a directory (mount the drive first)")
     CACHE.mkdir(parents=True, exist_ok=True)
     names, mason_extra, ignored = read_deps()
-    say(f"resolving {len(names)} packages from deps.md")
+    say(f"resolving {len(names)} packages from deps.toml")
     plan = resolve(names)
     say(f"{len(plan.official)} official, {len(plan.aur)} AUR, {len(plan.custom)} custom, "
         f"{len(plan.build_tools)} build-only")
@@ -811,6 +835,8 @@ def config_commands() -> dict[str, set[str]]:
     files = out(["git", "-C", str(REPO), "ls-files", "common", "themes", "lib", "install.sh"]).splitlines()
     for rel in files:
         path = REPO / rel
+        if not path.is_file():  # deleted, not yet committed
+            continue
         for glob, pats in patterns.items():
             if not Path(rel).match(glob):
                 continue
@@ -824,7 +850,7 @@ def config_commands() -> dict[str, set[str]]:
 
 def report_uncovered(plan: Plan, ignored: set[str]) -> list[str]:
     """Warn about commands the configs run that no package in the plan
-    (or base) provides, except deps.md's ignored ones. Returns them."""
+    (or base) provides, except deps.toml's ignored ones. Returns them."""
     closure: set[str] = set()
     roots = sorted(plan.official | {"base"})
     for root in roots:
@@ -848,7 +874,7 @@ def report_uncovered(plan: Plan, ignored: set[str]) -> list[str]:
             continue
         how = f"from {owner}" if owner else ("not from a package" if path else "not installed here")
         bad.append(cmd)
-        say(f"warning: `{cmd}` ({how}) is run by {', '.join(sorted(where))} but deps.md doesn't cover it")
+        say(f"warning: `{cmd}` ({how}) is run by {', '.join(sorted(where))} but deps.toml doesn't cover it")
     if bad and not have_files_db:
         say("(for better matches of commands that aren't installed here: sudo pacman -Fy)")
     return bad
@@ -870,7 +896,7 @@ def main() -> None:
     p.add_argument("--refresh-vcs", action="store_true",
                    help="repack -git packages even if their AUR PKGBUILD didn't change (newer upstream code)")
     p.set_defaults(func=cmd_build)
-    sub.add_parser("check", help="commands the configs run that deps.md doesn't cover").set_defaults(func=cmd_check)
+    sub.add_parser("check", help="commands the configs run that deps.toml doesn't cover").set_defaults(func=cmd_check)
     args = parser.parse_args()
     args.func(args)
 

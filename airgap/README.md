@@ -4,8 +4,8 @@ Puts these dotfiles, and every package they need, onto a USB drive for an Arch m
 with no internet, one whose network has an internal AUR and a mirror of the official repos.
 
 ```
-deps.md          the list of everything the dotfiles need (edit this)
-build.py         builds / updates the drive from deps.md
+deps.toml        the list of everything the dotfiles need (edit this)
+build.py         builds / updates the drive from deps.toml
 nvim-bundle.lua  run by build.py in a headless nvim to download plugins, parsers and LSP servers
 pkgbuilds/       packages that exist nowhere else (dotfiles-nvim-bundle)
 ```
@@ -16,7 +16,7 @@ Mount the drive (ext4, so the repo's symlinks survive), then:
 
 ```sh
 airgap/build.py build /mnt/usb      # first time and every update
-airgap/build.py check               # just: does deps.md cover what the configs run?
+airgap/build.py check               # just: does deps.toml cover what the configs run?
 ```
 
 The drive ends up with:
@@ -33,25 +33,39 @@ The dotfiles update with `git pull /path/to/drive/dotfiles`.
 
 ## Adding a dependency
 
-Add a line to `deps.md`, then run `build.py build` again:
+Add a line to the matching `[packages.<group>]` table in `deps.toml`, then run
+`build.py build` again:
 
-```md
-- `some-tool` — what uses it
+```toml
+[packages.desktop]
+some-tool = "what uses it"
 ```
 
-Leave out where it comes from. Each name is checked against:
+The group name is only for humans. Leave out where the package comes from: each
+name is checked against:
 
 1. **official repos** (anything `pacman -S` can install here). The airgap's mirror has it, so it
    only goes into the drive's README and into `dotfiles-deps`.
 2. **`pkgbuilds/<name>/`**: our own package.
 3. **the AUR**: cloned and packed, along with every AUR-only package it depends on.
 
-Neovim plugins and tree-sitter parsers need no entry. Extra Mason servers go in the
-Mason section. Commands that `check` should skip, because they're optional or macOS-only, go in **Ignored commands**.
+Neovim plugins and tree-sitter parsers need no entry. The two other tables:
+
+```toml
+[mason]    # extra Mason servers for the nvim bundle (Mason's names)
+marksman  = "markdown"
+omnisharp = { version = "v1.39.14", note = "pinned: why" }
+
+[ignore]   # commands `check` skips: optional or macOS-only
+pbcopy = "macOS clipboard"
+```
+
+The script rejects any other section, a package listed twice and a malformed entry,
+so a typo fails loudly instead of quietly changing what a line means.
 
 `check` also runs at the start of every build. It scans the configs for programs they
 run (`hl.exec_cmd(...)`, QML `command: [...]`, `spawn()` / `have()` in `theme.py`, `.zshrc`
-aliases, hypridle) and warns about any that no package in `deps.md` provides. It's a
+aliases, hypridle) and warns about any that no package in `deps.toml` provides. It's a
 heuristic: it catches the usual case ("I bound a key to a new tool"), not every case.
 
 ## What a build does
@@ -74,10 +88,10 @@ Then two generated packages:
 
 - **`dotfiles-nvim-bundle`**: a headless nvim on throwaway XDG dirs, run once per theme.
   It installs the plugins at `lazy-lock.json`'s commits, the parsers listed in
-  `lua/plugins/treesitter.lua`, and the Mason servers: `languages.lua`'s servers plus deps.md's
-  Mason section. The result is packaged into `/usr/share/dotfiles-nvim-bundle`. Users copy it
+  `lua/plugins/treesitter.lua`, and the Mason servers: `languages.lua`'s servers plus deps.toml's
+  `[mason]` table. The result is packaged into `/usr/share/dotfiles-nvim-bundle`. Users copy it
   into `~/.local/share/nvim` with `dotfiles-nvim-bundle-install`.
-- **`dotfiles-deps`**: an empty meta-package that depends on everything in `deps.md`.
+- **`dotfiles-deps`**: an empty meta-package that depends on everything in `deps.toml`.
   Installing it on the airgap pulls in the whole set.
 
 Finally it refreshes the hyprland-plugins clone (`_hyprbars/hyprbars.py fetch`). It rsyncs the

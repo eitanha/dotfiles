@@ -2,8 +2,8 @@
 -- fills the data dir with what the config would otherwise download on the
 -- airgap: lazy.nvim plugins at lazy-lock.json's commits, the tree-sitter
 -- parsers, and the Mason packages. Mason gets the config's LSP servers plus
--- $AIRGAP_MASON_EXTRA. Parsers come from $AIRGAP_PARSERS. Both are
--- comma-separated. Exits 0 when everything is installed.
+-- $AIRGAP_MASON_EXTRA (name or name@version). Parsers come from
+-- $AIRGAP_PARSERS. Both are comma-separated. Exits 0 when everything is installed.
 
 local TIMEOUT = 30 * 60 * 1000
 local failed = false
@@ -44,15 +44,22 @@ local ok, err = pcall(function()
     end
 
     -- 3. Mason packages: the config's servers (lspconfig names, mapped to
-    -- Mason's) + the extra ones from deps.md
+    -- Mason's) + the extra ones from deps.toml
     local registry = require("mason-registry")
     local refreshed = false
     registry.refresh(function() refreshed = true end)
     vim.wait(TIMEOUT, function() return refreshed end, 200)
 
-    local names, seen = {}, {}
-    local function add(name)
-        if name and not seen[name] then
+    local names, seen, versions = {}, {}, {}
+    local function add(spec)
+        if not spec then
+            return
+        end
+        local name, version = spec:match("^([^@]+)@?(.*)$")
+        if version ~= "" then
+            versions[name] = version
+        end
+        if not seen[name] then
             seen[name] = true
             table.insert(names, name)
         end
@@ -65,7 +72,11 @@ local ok, err = pcall(function()
         add(name)
     end
     table.sort(names)
-    say("installing Mason packages: " .. table.concat(names, " "))
+    local shown = {}
+    for _, name in ipairs(names) do
+        table.insert(shown, versions[name] and (name .. "@" .. versions[name]) or name)
+    end
+    say("installing Mason packages: " .. table.concat(shown, " "))
 
     local pending = {}
     for _, name in ipairs(names) do
@@ -77,7 +88,7 @@ local ok, err = pcall(function()
             if not pkg:is_installed() then
                 pending[name] = pkg
                 if not pkg:is_installing() then
-                    pkg:install()
+                    pkg:install({ version = versions[name] })
                 end
             end
         end

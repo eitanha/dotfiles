@@ -18,6 +18,6 @@ sha256sums=('SKIP' 'SKIP')
 
 package() {
   install -d "$pkgdir/usr/share/dotfiles-nvim-bundle"
-  cp -a "$srcdir/nvim" "$pkgdir/usr/share/dotfiles-nvim-bundle/"
+  cp -dr --no-preserve=ownership "$srcdir/nvim" "$pkgdir/usr/share/dotfiles-nvim-bundle/"
   install -Dm755 dotfiles-nvim-bundle-install "$pkgdir/usr/bin/dotfiles-nvim-bundle-install"
 }

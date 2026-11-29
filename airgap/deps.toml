@@ -1,0 +1,110 @@
+# Everything the dotfiles need on a fresh Arch install, beyond `base`.
+# Read by airgap/build.py (see airgap/README.md).
+#
+# [packages.<group>]  pacman packages: name = "what uses it". The group is only
+#                     for humans. Leave out where a package comes from: build.py
+#                     checks the official repos, then airgap/pkgbuilds/, then
+#                     the AUR, and pulls in AUR-only dependencies itself. Build
+#                     tools are worked out from the PKGBUILDs.
+# [mason]             extra Mason packages for the nvim bundle (Mason's names):
+#                     name = "note", or name = { version = "...", note = "..." }
+# [ignore]            commands the configs run that `build.py check` skips
+
+# Desktop (Hyprland)
+[packages.desktop]
+hyprland                    = "compositor"
+hyprpaper                   = "wallpaper daemon"
+hypridle                    = "idle → lock"
+hyprlock                    = "lock screen"
+hyprpolkitagent             = "polkit prompts"
+hyprlauncher                = "`menu` in hyprland.lua"
+uwsm                        = "session (`uwsm stop` to log out)"
+xdg-desktop-portal-hyprland = "screen sharing, file pickers"
+quickshell                  = "the bar / taskbar of both themes"
+waypaper                    = "wallpaper picker, `waypaper --restore` at login"
+network-manager-applet      = "`nm-applet` tray icon"
+dex                         = "XDG autostart"
+grim                        = "screenshots"
+slurp                       = "screenshot region"
+wl-clipboard                = "`wl-copy`"
+brightnessctl               = "brightness keys"
+libpulse                    = "`pactl` volume keys"
+pipewire-pulse              = "audio server for pactl"
+kitty                       = "terminal"
+ghostty                     = "terminal (themed too)"
+wofi                        = "gruvbox launcher"
+dolphin                     = "file manager"
+kconfig                     = "`kwriteconfig6` (windows_95 sets Dolphin's colors)"
+glib2                       = "`gsettings`"
+zathura                     = "PDF viewer (themed)"
+zathura-pdf-mupdf           = "zathura's PDF backend"
+
+# Login screen (SDDM)
+[packages.sddm]
+sddm    = "display manager"
+qt6-svg = "SDDM themes"
+
+# windows_95 title bars (hyprbars, built at `theme set` / login)
+[packages.hyprbars]
+git        = "builds from the bundled hyprland-plugins clone"
+cmake      = "build"
+pkgconf    = "finds Hyprland's headers"
+base-devel = "compiler"
+binutils   = "`readelf` (checks the build can be unloaded)"
+
+# Fonts
+[packages.fonts]
+ttf-meslo-nerd     = "terminal font (gruvbox)"
+ttf-liberation     = "windows_95 UI font"
+ttf-jetbrains-mono = "gruvbox login + lock screen"
+fontconfig         = "`fc-cache`"
+
+# Shell
+[packages.shell]
+zsh                     = "shell"
+oh-my-zsh-git           = ".zshrc is an Oh My Zsh config"
+zsh-syntax-highlighting = "OMZ plugin"
+zsh-autosuggestions     = "OMZ plugin"
+zsh-vi-mode             = "OMZ plugin"
+fzf-tab                 = "OMZ plugin"
+fzf                     = "fuzzy finder"
+eza                     = "`ls` alias"
+bat                     = "previews, `cbat`"
+starship                = "prompt"
+fastfetch               = "runs at shell start"
+pokeget                 = "the pokefetch card's sprites"
+herdr-bin               = "herdr, autostarted by .zshrc"
+jq                      = "Claude Code statusline"
+opencode                = "`vibe` alias"
+stow                    = "install.sh / `theme`"
+python                  = "`theme`, pokefetch"
+
+# Neovim
+[packages.neovim]
+neovim               = "editor"
+dotfiles-nvim-bundle = "plugins, parsers and LSP servers for offline use (airgap/pkgbuilds)"
+ripgrep              = "telescope"
+fd                   = "telescope"
+tree-sitter-cli      = "nvim-treesitter (main) compiles parsers with it"
+nodejs               = "pyright"
+npm                  = "Mason"
+unzip                = "Mason"
+go                   = "gopls"
+jre-openjdk          = "ltex"
+dotnet-runtime       = "omnisharp"
+
+# The bundle also gets whatever lua/plugins/config/languages.lua's servers()
+# returns. cmake-language-server is left out: it needs Python < 3.14, which
+# Arch no longer has.
+[mason]
+lua-language-server = "lua_ls"
+gopls               = "go"
+pyright             = "python"
+omnisharp           = { version = "v1.39.14", note = "Mason's v2.0.0 entry points at a release file that doesn't exist" }
+ltex-ls-plus        = "LaTeX / prose"
+clangd              = "C / C++"
+marksman            = "markdown"
+
+[ignore]
+nvidia-smi = "GPU widget, only on NVIDIA machines (nvidia-utils)"
+pbcopy     = "macOS clipboard, in the `glf` alias"
