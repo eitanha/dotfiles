@@ -29,7 +29,8 @@ packages/    <name>-<ver>.src.tar.gz per package, MANIFEST.txt, UPLOAD.txt
 
 Take it over and follow its README.md. On updates, `packages/UPLOAD.txt` lists the
 tarballs that changed since the last run against that drive: only those need uploading.
-The dotfiles update with `git pull /path/to/drive/dotfiles`.
+The dotfiles are copied over the first time (`cp -a`, which keeps the git-ignored
+hyprland-plugins clone) and updated with `git pull` from the drive.
 
 ## Adding a dependency
 

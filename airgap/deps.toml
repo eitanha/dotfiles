@@ -91,7 +91,7 @@ npm                  = "Mason"
 unzip                = "Mason"
 go                   = "gopls"
 jre-openjdk          = "ltex"
-dotnet-runtime       = "omnisharp"
+dotnet-sdk      = "omnisharp (it needs the SDK, not just the runtime)"
 
 # The bundle also gets whatever lua/plugins/config/languages.lua's servers()
 # returns. cmake-language-server is left out: it needs Python < 3.14, which

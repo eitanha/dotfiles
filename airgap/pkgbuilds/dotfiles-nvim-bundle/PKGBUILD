@@ -19,5 +19,8 @@ sha256sums=('SKIP' 'SKIP')
 package() {
   install -d "$pkgdir/usr/share/dotfiles-nvim-bundle"
   cp -dr --no-preserve=ownership "$srcdir/nvim" "$pkgdir/usr/share/dotfiles-nvim-bundle/"
+  # it's installed as root but copied by users: some files (git's .promisor
+  # packs, parts of Mason packages) are owner-only, so open them up
+  chmod -R u+rwX,go+rX,go-w "$pkgdir/usr/share/dotfiles-nvim-bundle"
   install -Dm755 dotfiles-nvim-bundle-install "$pkgdir/usr/bin/dotfiles-nvim-bundle-install"
 }

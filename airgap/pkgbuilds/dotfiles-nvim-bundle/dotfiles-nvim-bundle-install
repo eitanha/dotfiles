@@ -7,7 +7,7 @@ set -eu
 SRC=/usr/share/dotfiles-nvim-bundle/nvim
 DEST="${XDG_DATA_HOME:-$HOME/.local/share}/nvim"
 mode="--update=none"
-[ "${1:-}" = "--force" ] && mode=""
+[ "${1:-}" = "--force" ] && mode="--remove-destination"   # replaces read-only files (git packs)
 mkdir -p "$DEST"
 cp -a $mode "$SRC/." "$DEST/"
 # Mason wrapper scripts hard-code the data dir they were installed into.
