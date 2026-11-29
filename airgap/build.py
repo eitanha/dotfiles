@@ -585,10 +585,6 @@ def copy_dotfiles(dest: Path) -> None:
         f.flush()
         run(["rsync", "-a", "--delete", "--delete-excluded", f"--exclude-from={f.name}",
              f"{REPO}/", f"{dest / 'dotfiles'}/"])
-    dirty = out(["git", "-C", str(REPO), "status", "--porcelain"])
-    if dirty:
-        say(f"note: {len(dirty.splitlines())} uncommitted change(s) were copied as files. "
-            "On the airgap, `git pull` from the drive only brings commits")
 
 
 def update_packages(dest: Path, tarballs: list[Path]) -> list[str]:
@@ -674,8 +670,8 @@ That's expected offline: it builds from the bundled clone.
 ### 3. The dotfiles
 
 ```sh
-# a copy, not a clone: it keeps .git and the git-ignored hyprland-plugins clone
-# (themes/windows_95/_hyprbars/upstream) the windows_95 title bars build from
+# a plain copy: the drive's dotfiles/ is exactly what this machine should have,
+# including the git-ignored hyprland-plugins clone the windows_95 title bars build from
 cp -a /path/to/drive/dotfiles ~/dotfiles       # must be ~/dotfiles
 cd ~/dotfiles && ./install.sh                  # or ./install.sh windows_95
 ```
@@ -708,13 +704,12 @@ Optional: `sudo ~/.config/hypr/scripts/apply-waypaper-patch.sh` (waypaper search
 
 1. Upload the files in `packages/UPLOAD.txt` to the internal AUR and upgrade
    (or rebuild just those by hand, as above).
-2. Dotfiles: pull the commits (your local changes stay) and replace the hyprland-plugins
-   clone, which git doesn't track:
+2. Dotfiles: replace `~/dotfiles` with the drive's copy. Changes made to it on this
+   machine are lost: make them on the connected machine instead.
 
    ```sh
-   cd ~/dotfiles && git pull /path/to/drive/dotfiles
-   u=themes/windows_95/_hyprbars/upstream; rm -rf $u && cp -a /path/to/drive/dotfiles/$u $u
-   theme set $(theme current)
+   rm -rf ~/dotfiles && cp -a /path/to/drive/dotfiles ~/dotfiles
+   cd ~/dotfiles && theme set $(theme current)
    ```
 3. If `{nvim}` changed: `dotfiles-nvim-bundle-install --force`.
 

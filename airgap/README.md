@@ -29,8 +29,8 @@ packages/    <name>-<ver>.src.tar.gz per package, MANIFEST.txt, UPLOAD.txt
 
 Take it over and follow its README.md. On updates, `packages/UPLOAD.txt` lists the
 tarballs that changed since the last run against that drive: only those need uploading.
-The dotfiles are copied over the first time (`cp -a`, which keeps the git-ignored
-hyprland-plugins clone) and updated with `git pull` from the drive.
+The dotfiles are transferred with `cp -a` both times: on an update, `~/dotfiles` is
+replaced with the drive's copy. Change them on the connected machine, not on the airgap.
 
 ## Adding a dependency
 
