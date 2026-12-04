@@ -108,3 +108,43 @@ marksman            = "markdown"
 [ignore]
 nvidia-smi = "GPU widget, only on NVIDIA machines (nvidia-utils)"
 pbcopy     = "macOS clipboard, in the `glf` alias"
+
+# macOS: only the terminal packages (install-mac.py), installed with Homebrew.
+# Not read by build.py.
+# [mac.brew]    formulae: name = "what uses it"
+# [mac.cask]    casks:    name = "what uses it"
+# [mac.git]     clones:   "path under ~" = "repo url"
+# [mac.cargo]   crates, installed with `cargo install` (needs cargo, e.g. rustup)
+# [mac.manual]  printed as a reminder, not installed
+[mac.brew]
+neovim          = "editor"
+starship        = "prompt"
+stow            = "install-mac.py"
+fzf             = "fuzzy finder, fzf-tab"
+eza             = "`ls` alias"
+bat             = "previews, `cbat`"
+fastfetch       = "runs at shell start"
+jq              = "Claude Code statusline"
+ripgrep         = "telescope"
+fd              = "telescope"
+tree-sitter-cli = "nvim-treesitter compiles parsers with it"
+node            = "pyright, Mason"
+go              = "gopls"
+python          = "pokefetch, install-mac.py"
+
+[mac.cask]
+kitty                   = "terminal"
+font-meslo-lg-nerd-font = "terminal font (gruvbox)"
+
+[mac.git]
+".oh-my-zsh"                                         = "https://github.com/ohmyzsh/ohmyzsh"
+".oh-my-zsh/custom/plugins/zsh-syntax-highlighting" = "https://github.com/zsh-users/zsh-syntax-highlighting"
+".oh-my-zsh/custom/plugins/zsh-autosuggestions"     = "https://github.com/zsh-users/zsh-autosuggestions"
+".oh-my-zsh/custom/plugins/zsh-vi-mode"             = "https://github.com/jeffreytse/zsh-vi-mode"
+".oh-my-zsh/custom/plugins/fzf-tab"                 = "https://github.com/Aloxaf/fzf-tab"
+
+[mac.cargo]
+pokeget = "the pokefetch card's sprites (~/.cargo/bin/pokeget)"
+
+[mac.manual]
+herdr = "install it to ~/.local/bin (.zshrc autostarts it from there)"

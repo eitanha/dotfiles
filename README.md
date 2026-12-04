@@ -26,6 +26,21 @@ theme set <name>         # old theme's uninstall(), then the new theme's install
 the active one in `~/.local/state/dotfiles/theme`, and rolls back to the old theme
 if `install()` raises.
 
+## macOS
+
+On a Mac, `./install.sh` runs `install-mac.py` instead: only the terminal setup,
+always in gruvbox (nvim, kitty, zsh, Claude Code, herdr, fastfetch, bat). It doesn't
+stow Hyprland, quickshell, GTK or SDDM, and doesn't set up the `theme` switcher.
+
+```sh
+./install.sh             # brew/git/cargo installs from deps.toml's [mac.*], then stow
+./install.sh --no-brew   # configs only
+./install.sh --dry-run   # print what would change
+```
+
+Old links into this repo that no longer match a package are removed, and real
+files in the way are kept as `<name>.pre-dotfiles-<time>`.
+
 ## Writing a theme
 
 Each theme installs itself. `theme.py` defines `class Theme`, which must be a

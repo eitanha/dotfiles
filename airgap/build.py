@@ -105,9 +105,10 @@ def read_deps() -> tuple[list[str], list[str], set[str]]:
             die(f"{DEPS.name}: [{where}] must be a table")
         return value
 
-    if unknown := set(data) - {"packages", "mason", "ignore"}:
+    # [mac.*] is read by install-mac.py, not here
+    if unknown := set(data) - {"packages", "mason", "ignore", "mac"}:
         die(f"{DEPS.name}: unknown section(s) {', '.join(sorted(unknown))} "
-            "(expected [packages.<group>], [mason], [ignore])")
+            "(expected [packages.<group>], [mason], [ignore], [mac.*])")
     pkgs: list[str] = []
     for group, entries in table(data.get("packages", {}), "packages").items():
         for name, note in table(entries, f"packages.{group}").items():
