@@ -5,7 +5,7 @@
 # Claude Code sends session JSON on stdin; see https://code.claude.com/docs/en/statusline
 
 E=$'\e'
-BRANCH=$'\ue0a0'  # 
+BRANCH=$'\xee\x82\xa0'  #  (U+E0A0 as UTF-8: macOS's bash 3.2 has no \u escapes)
 
 IFS=$'\x1f' read -r model cwd ctx cost < <(
   jq -r '[
@@ -23,13 +23,15 @@ fi
 SEP_L=$SL_SEP_L SEP_R=$SL_SEP_R
 
 # --- Model color (section A) --------------------------------------------------------------
-case ${model,,} in
+shopt -s nocasematch  # not ${model,,}: macOS's bash 3.2 lacks it
+case $model in
   *opus*)   M=$SL_MODEL_OPUS ;;
   *sonnet*) M=$SL_MODEL_SONNET ;;
   *haiku*)  M=$SL_MODEL_HAIKU ;;
   *fable*)  M=$SL_MODEL_FABLE ;;
   *)        M=$SL_MODEL_OTHER ;;
 esac
+shopt -u nocasematch
 
 # --- Context %: gradient low -> mid -> high ---------------------------------
 mix() {  # from to t(0-100) -> sets $mixed

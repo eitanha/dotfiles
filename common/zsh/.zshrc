@@ -206,3 +206,6 @@ export PATH=/home/blahberi/.opencode/bin:$PATH
 
 export SSH_ASKPASS=ssh
 export PATH="/opt/homebrew/opt/binutils/bin:$PATH"
+
+# opencode
+export PATH=/Users/eitanhanson/.opencode/bin:$PATH

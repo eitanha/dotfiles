@@ -1,13 +1,14 @@
 {
+  "model": "sonnet",
   "statusLine": {
     "type": "command",
     "command": "~/.claude/statusline.sh"
   },
-  "theme": "dark-ansi",
-  "remoteControlAtStartup": true,
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "medium"
     }
-  }
+  },
+  "theme": "dark-ansi",
+  "remoteControlAtStartup": false
 }
