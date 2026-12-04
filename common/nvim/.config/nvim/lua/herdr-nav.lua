@@ -6,30 +6,42 @@ local M = {}
 local directions = { h = "left", j = "down", k = "up", l = "right" }
 
 function M.navigate(dir)
-    local start = vim.fn.winnr()
-    vim.cmd("wincmd " .. dir)
-    if vim.fn.winnr() ~= start then
-        return -- an nvim window existed that way
-    end
-    if vim.env.HERDR_ENV == "1" then
-        -- no nvim window that way: hand off to the neighboring herdr pane
-        local bin = vim.env.HERDR_BIN_PATH or "herdr"
-        vim.fn.system({ bin, "pane", "focus", "--direction", directions[dir] })
-    end
+	local start = vim.fn.winnr()
+	vim.cmd("wincmd " .. dir)
+	if vim.fn.winnr() ~= start then
+		return
+	end
+	if vim.env.HERDR_ENV == "1" then
+		local bin = vim.env.HERDR_BIN_PATH or "herdr"
+		vim.system({ bin, "pane", "focus", "--direction", directions[dir] }, {}, function(result)
+			if result.code ~= 0 then
+				vim.schedule(function()
+					vim.notify(
+						"herdr pane navigation failed: " .. (result.stderr or "unknown error"),
+						vim.log.levels.ERROR
+					)
+				end)
+			end
+		end)
+	end
 end
 
--- Map both grammar variants so fast typing resolves either way:
---   <C-w> then h/j/k/l        (release ctrl after w)
---   <C-w> then <C-h/j/k/l>    (hold ctrl through the sequence)
 function M.setup()
-    local maps = {
-        h = "h", j = "j", k = "k", l = "l",
-        ["<C-h>"] = "h", ["<C-j>"] = "j", ["<C-k>"] = "k", ["<C-l>"] = "l",
-    }
-    for lhs, dir in pairs(maps) do
-        vim.keymap.set("n", "<C-w>" .. lhs, function() M.navigate(dir) end,
-            { silent = true, desc = "herdr navigate " .. dir })
-    end
+	local maps = {
+		h = "h",
+		j = "j",
+		k = "k",
+		l = "l",
+		["<C-h>"] = "h",
+		["<C-j>"] = "j",
+		["<C-k>"] = "k",
+		["<C-l>"] = "l",
+	}
+	for lhs, dir in pairs(maps) do
+		vim.keymap.set("n", "<C-w>" .. lhs, function()
+			M.navigate(dir)
+		end, { silent = true, desc = "herdr navigate " .. dir })
+	end
 end
 
 return M

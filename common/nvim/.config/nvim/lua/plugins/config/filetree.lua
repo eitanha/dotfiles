@@ -1,3 +1,7 @@
+require("window-picker").setup({
+	hint = "floating-big-letter",
+})
+
 require("neo-tree").setup({
 	close_if_last_window = true,
 	enable_git_status = false,
@@ -5,11 +9,9 @@ require("neo-tree").setup({
 	event_handlers = {
 		{
 			event = "neo_tree_buffer_enter",
-			handler = function(_)
-				vim.cmd([[
-                        setlocal number
-                        setlocal relativenumber
-                        ]])
+			handler = function()
+				vim.wo.number = true
+				vim.wo.relativenumber = true
 			end,
 		},
 	},
@@ -28,4 +30,4 @@ require("neo-tree").setup({
 	},
 })
 
-vim.keymap.set("n", "<C-n>", ":Neotree reveal<CR>", { silent = true })
+vim.keymap.set("n", "<C-n>", "<Cmd>Neotree reveal<CR>", { silent = true, desc = "Reveal current file in Neo-tree" })

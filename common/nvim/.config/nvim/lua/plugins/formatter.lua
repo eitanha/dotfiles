@@ -1,6 +1,10 @@
 return {
-	"stevearc/conform.nvim",
-	config = function()
-        require("plugins.config.lsp.formatter")
-	end,
+	{
+		"stevearc/conform.nvim",
+		event = "VeryLazy",
+		cmd = "ConformInfo",
+		config = function()
+			require("plugins.config.lsp.formatter")
+		end,
+	},
 }

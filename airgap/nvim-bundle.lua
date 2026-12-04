@@ -1,9 +1,9 @@
 -- Run by airgap/build.py in a headless nvim with throwaway XDG dirs. It
 -- fills the data dir with what the config would otherwise download on the
--- airgap: lazy.nvim plugins at lazy-lock.json's commits, the tree-sitter
--- parsers, and the Mason packages. Mason gets the config's LSP servers plus
--- $AIRGAP_MASON_EXTRA (name or name@version). Parsers come from
--- $AIRGAP_PARSERS. Both are comma-separated. Exits 0 when everything is installed.
+-- airgap: lazy.nvim plugins at lazy-lock.json's commits, blink.cmp's prebuilt
+-- fuzzy matcher, and the tree-sitter parsers and Mason packages that
+-- lua/plugins/config/languages.lua lists, plus $AIRGAP_MASON_EXTRA (deps.toml's
+-- [mason]: comma-separated name or name@version). Exits 0 when everything is installed.
 
 local TIMEOUT = 30 * 60 * 1000
 local failed = false
@@ -25,9 +25,19 @@ local ok, err = pcall(function()
     say("restoring plugins from lazy-lock.json")
     require("lazy").restore({ wait = true, show = false })
 
-    -- 2. tree-sitter parsers (the config started installing these at startup;
+    -- 2. blink.cmp's fuzzy matcher: setup() downloads the prebuilt library for
+    -- the checked-out release tag; it only appears once the download finished.
+    say("fetching blink.cmp's fuzzy matcher")
+    require("lazy").load({ plugins = { "blink.cmp" } })
+    if not vim.wait(5 * 60 * 1000, function() return pcall(require, "blink.cmp.fuzzy.rust") end, 500) then
+        say("blink.cmp's fuzzy matcher failed to download")
+        failed = true
+    end
+
+    -- 3. tree-sitter parsers (the config started installing these at startup;
     -- install() waits for any already in progress)
-    local parsers = list("AIRGAP_PARSERS")
+    local registry = require("plugins.config.registry")
+    local parsers = registry.parsers()
     if #parsers > 0 then
         say("installing parsers: " .. table.concat(parsers, " "))
         require("nvim-treesitter").install(parsers):wait(TIMEOUT)
@@ -43,8 +53,8 @@ local ok, err = pcall(function()
         end
     end
 
-    -- 3. Mason packages: the config's servers (lspconfig names, mapped to
-    -- Mason's) + the extra ones from deps.toml
+    -- 4. Mason packages: the languages' servers (lspconfig names, mapped to
+    -- Mason's), formatters and debug adapters, + the extra ones from deps.toml
     local registry = require("mason-registry")
     local refreshed = false
     registry.refresh(function() refreshed = true end)
@@ -65,8 +75,11 @@ local ok, err = pcall(function()
         end
     end
     local to_package = require("mason-lspconfig").get_mappings().lspconfig_to_package
-    for server in pairs(require("plugins.config.languages").servers()) do
+    for _, server in ipairs(registry.server_names()) do
         add(to_package[server] or server)
+    end
+    for _, name in ipairs(registry.tools()) do
+        add(name)
     end
     for _, name in ipairs(list("AIRGAP_MASON_EXTRA")) do
         add(name)

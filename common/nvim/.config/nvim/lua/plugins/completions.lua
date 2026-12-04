@@ -1,23 +1,21 @@
 return {
 	{
-		"hrsh7th/cmp-nvim-lsp"
-	},
-	{
-		"L3MON4D3/LuaSnip",
+		"saghen/blink.cmp",
+		-- Release tags ship a prebuilt fuzzy matcher; see airgap/nvim-bundle.lua.
+		version = "1.*",
+		event = { "InsertEnter", "CmdlineEnter" },
 		dependencies = {
-			"saadparwaiz1/cmp_luasnip",
-			"rafamadriz/friendly-snippets",
+			{
+				"L3MON4D3/LuaSnip",
+				version = "v2.*",
+				dependencies = { "rafamadriz/friendly-snippets" },
+				config = function()
+					require("plugins.config.lsp.snippets")
+				end,
+			},
 		},
-        config = function()
-            require("luasnip.loaders.from_vscode").load_standalone({
-                path = "./snippets/latex.json"
-            })
-        end
-    },
-	{
-		"hrsh7th/nvim-cmp",
 		config = function()
-            require "plugins.config.lsp.completions"
+			require("plugins.config.lsp.completions")
 		end,
 	},
 }

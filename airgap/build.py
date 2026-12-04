@@ -456,15 +456,6 @@ def tree_hash(paths: list[Path], extra: str = "") -> str:
     return h.hexdigest()
 
 
-def treesitter_parsers() -> list[str]:
-    """The `local parsers = { ... }` list in lua/plugins/treesitter.lua."""
-    text = (NVIM_CONFIG / "lua/plugins/treesitter.lua").read_text()
-    m = re.search(r"local\s+parsers\s*=\s*\{(.*?)\}", text, re.S)
-    if not m:
-        die("couldn't find `local parsers = { ... }` in lua/plugins/treesitter.lua")
-    return re.findall(r'"([^"]+)"', m[1])
-
-
 def theme_nvim_dirs() -> list[Path]:
     return sorted(p for p in (REPO / "themes").glob("*/nvim/.config/nvim") if p.is_dir())
 
@@ -482,7 +473,7 @@ def build_nvim_data(dest: Path, mason_extra: list[str]) -> bool:
         env = os.environ | {
             "XDG_CONFIG_HOME": str(config), "XDG_DATA_HOME": str(data),
             "XDG_STATE_HOME": str(root / "state"), "XDG_CACHE_HOME": str(root / "cache"),
-            "AIRGAP_PARSERS": ",".join(treesitter_parsers()), "AIRGAP_MASON_EXTRA": ",".join(mason_extra),
+            "AIRGAP_MASON_EXTRA": ",".join(mason_extra),
         }
         say(f"{NVIM_BUNDLE}: installing plugins for the {theme.parents[2].name} theme (headless nvim)")
         r = subprocess.run(["nvim", "--headless", "-c", f"luafile {HERE / 'nvim-bundle.lua'}"],
@@ -687,6 +678,10 @@ for p in zsh-vi-mode fzf-tab zsh-syntax-highlighting zsh-autosuggestions; do
     for f in /usr/share/zsh/plugins/$p/*; do ln -s $f $d/; done
     [ -e $d/$p.plugin.zsh ] || ln -s /usr/share/zsh/plugins/$p/$p.zsh $d/$p.plugin.zsh
 done
+# The AUR package and Oh My Zsh use different names for this plugin.
+d=~/.oh-my-zsh/custom/plugins/autoswitch_virtualenv; rm -rf $d; mkdir -p $d
+ln -s /usr/share/zsh/plugins/zsh-autoswitch-virtualenv/zsh-autoswitch-virtualenv.plugin.zsh \
+    $d/autoswitch_virtualenv.plugin.zsh
 
 # herdr: .zshrc only autostarts ~/.local/bin/herdr
 mkdir -p ~/.local/bin && ln -sf /usr/bin/herdr ~/.local/bin/herdr

@@ -1,2 +1,2 @@
+require("plugins.config.lsp.servers")
 require("plugins.config.lsp.config")
-require("plugins.config.lsp.omnisharp")

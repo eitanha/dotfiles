@@ -89,9 +89,14 @@ plugins=(
     zsh-autosuggestions
     zsh-vi-mode
     fzf-tab
+    autoswitch_virtualenv
 )
 
 source $ZSH/oh-my-zsh.sh
+
+# autoswitch_virtualenv: keep only the auto-activation on cd. Venvs are made with
+# `python -m venv .venv` / `uv venv`, so drop the plugin's create/remove commands.
+unfunction mkvenv rmvenv install_requirements randstr 2>/dev/null
 
 ZSH_AUTOSUGGEST_STRATEGY=completion
 ZVM_VI_EDITOR=nvim

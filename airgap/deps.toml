@@ -6,8 +6,10 @@
 #                     checks the official repos, then airgap/pkgbuilds/, then
 #                     the AUR, and pulls in AUR-only dependencies itself. Build
 #                     tools are worked out from the PKGBUILDs.
-# [mason]             extra Mason packages for the nvim bundle (Mason's names):
-#                     name = "note", or name = { version = "...", note = "..." }
+# [mason]             Mason packages for the nvim bundle that no language in
+#                     common/nvim/.config/nvim/lua/plugins/config/languages.lua
+#                     lists (Mason's names): name = "note", or
+#                     name = { version = "...", note = "..." } to pin a version
 # [ignore]            commands the configs run that `build.py check` skips
 
 # Desktop (Hyprland)
@@ -67,6 +69,7 @@ zsh-syntax-highlighting = "OMZ plugin"
 zsh-autosuggestions     = "OMZ plugin"
 zsh-vi-mode             = "OMZ plugin"
 fzf-tab                 = "OMZ plugin"
+zsh-autoswitch-virtualenv-git = "OMZ plugin"
 fzf                     = "fuzzy finder"
 eza                     = "`ls` alias"
 bat                     = "previews, `cbat`"
@@ -91,19 +94,10 @@ npm                  = "Mason"
 unzip                = "Mason"
 go                   = "gopls"
 jre-openjdk          = "ltex"
-dotnet-sdk      = "omnisharp (it needs the SDK, not just the runtime)"
 
-# The bundle also gets whatever lua/plugins/config/languages.lua's servers()
-# returns. cmake-language-server is left out: it needs Python < 3.14, which
-# Arch no longer has.
+# The bundle already gets every parser, LSP server, formatter and debug adapter
+# that lua/plugins/config/languages.lua lists; this table is only for extras.
 [mason]
-lua-language-server = "lua_ls"
-gopls               = "go"
-pyright             = "python"
-omnisharp           = { version = "v1.39.14", note = "Mason's v2.0.0 entry points at a release file that doesn't exist" }
-ltex-ls-plus        = "LaTeX / prose"
-clangd              = "C / C++"
-marksman            = "markdown"
 
 [ignore]
 nvidia-smi = "GPU widget, only on NVIDIA machines (nvidia-utils)"
@@ -130,7 +124,8 @@ fd              = "telescope"
 tree-sitter-cli = "nvim-treesitter compiles parsers with it"
 node            = "pyright, Mason"
 go              = "gopls"
-python          = "pokefetch, install-mac.py"
+python          = "pokefetch, install-mac.py, debugpy"
+openjdk         = "ltex-ls-plus"
 
 [mac.cask]
 kitty                   = "terminal"
@@ -142,6 +137,7 @@ font-meslo-lg-nerd-font = "terminal font (gruvbox)"
 ".oh-my-zsh/custom/plugins/zsh-autosuggestions"     = "https://github.com/zsh-users/zsh-autosuggestions"
 ".oh-my-zsh/custom/plugins/zsh-vi-mode"             = "https://github.com/jeffreytse/zsh-vi-mode"
 ".oh-my-zsh/custom/plugins/fzf-tab"                 = "https://github.com/Aloxaf/fzf-tab"
+".oh-my-zsh/custom/plugins/autoswitch_virtualenv"   = "https://github.com/MichaelAquilina/zsh-autoswitch-virtualenv"
 
 [mac.cargo]
 pokeget = "the pokefetch card's sprites (~/.cargo/bin/pokeget)"

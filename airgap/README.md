@@ -50,12 +50,13 @@ name is checked against:
 2. **`pkgbuilds/<name>/`**: our own package.
 3. **the AUR**: cloned and packed, along with every AUR-only package it depends on.
 
-Neovim plugins and tree-sitter parsers need no entry. The two other tables:
+Neovim plugins, and the parsers and Mason packages that the nvim config's `languages.lua`
+lists, need no entry. The two other tables:
 
 ```toml
-[mason]    # extra Mason servers for the nvim bundle (Mason's names)
+[mason]    # Mason packages no language in languages.lua lists (Mason's names)
 marksman  = "markdown"
-omnisharp = { version = "v1.39.14", note = "pinned: why" }
+marksman  = { version = "...", note = "pinned: why" }
 
 [ignore]   # commands `check` skips: optional or macOS-only
 pbcopy = "macOS clipboard"
@@ -88,9 +89,9 @@ For every custom and AUR package, dependencies first:
 Then two generated packages:
 
 - **`dotfiles-nvim-bundle`**: a headless nvim on throwaway XDG dirs, run once per theme.
-  It installs the plugins at `lazy-lock.json`'s commits, the parsers listed in
-  `lua/plugins/treesitter.lua`, and the Mason servers: `languages.lua`'s servers plus deps.toml's
-  `[mason]` table. The result is packaged into `/usr/share/dotfiles-nvim-bundle`. Users copy it
+  It installs the plugins at `lazy-lock.json`'s commits, blink.cmp's prebuilt fuzzy matcher,
+  and the tree-sitter parsers and Mason packages (servers, formatters, debug adapters) that
+  `lua/plugins/config/languages.lua` lists, plus deps.toml's `[mason]` table. The result is packaged into `/usr/share/dotfiles-nvim-bundle`. Users copy it
   into `~/.local/share/nvim` with `dotfiles-nvim-bundle-install`.
 - **`dotfiles-deps`**: an empty meta-package that depends on everything in `deps.toml`.
   Installing it on the airgap pulls in the whole set.
