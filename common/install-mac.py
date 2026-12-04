@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""install-mac.py: the macOS install, run by ./install.sh on a Mac.
+"""common/install-mac.py: the macOS install, run by ./install.sh on a Mac.
 
-Only the terminal setup, always in gruvbox: nvim, kitty, zsh, Claude Code,
-herdr, fastfetch and bat. No Hyprland, quickshell, GTK, SDDM or `theme`
-switcher. Dependencies come from airgap/deps.toml's [mac.*] tables.
+The terminal setup, always in gruvbox: nvim, kitty, zsh, Claude Code, herdr,
+fastfetch and bat. Plus a Hyprland-style desktop: AeroSpace (tiling, Option
+in place of Super), SketchyBar (the bar) and JankyBorders (window borders),
+and macOS settings that suit them (see DEFAULTS). No Hyprland, quickshell,
+GTK, SDDM or `theme` switcher. Dependencies come from airgap/deps.toml's
+[mac.*] tables.
 
   ./install.sh [--no-brew] [--dry-run]
 
@@ -20,11 +23,14 @@ import tomllib
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from dotfiles import (COMMON, HERDR_CONFIG, HOME, REPO, THEMES, have, kill, package_dirs,  # noqa: E402
-                      stow, unfold_shared, write_herdr_config)
+                      running, stow, unfold_shared, write_herdr_config)
 
-MAC_COMMON = ["bat", "claude", "fastfetch", "herdr", "kitty", "nvim", "zsh"]
+# the desktop packages (aerospace, borders, sketchybar) are Mac only:
+# common/install-linux.py leaves them out
+MAC_COMMON = ["aerospace", "bat", "borders", "claude", "fastfetch", "herdr", "kitty", "nvim",
+              "sketchybar", "zsh"]
 THEME = THEMES / "gruvbox"
 THEME_PACKAGES = [p for p in package_dirs(THEME) if p in MAC_COMMON]
 STOW_DIRS = [COMMON / p for p in MAC_COMMON] + [THEME / p for p in THEME_PACKAGES]
@@ -62,8 +68,10 @@ def install_deps() -> None:
             installed = set(subprocess.run(["brew", "list", flag, "-1"],
                                            capture_output=True, text=True).stdout.split())
             for name in mac.get(kind, {}):
+                # tapped names (FelixKratz/formulae/borders) are listed bare;
                 # python is installed as python@3.x
-                if name in installed or any(i.startswith(name + "@") for i in installed):
+                short = name.rsplit("/", 1)[-1]
+                if short in installed or any(i.startswith(short + "@") for i in installed):
                     continue
                 act(f"brew install {flag} {name}", lambda: brew_install(flag, name))
     for path, url in mac.get("git", {}).items():
@@ -137,6 +145,61 @@ def clear_targets() -> None:
         back_up(HERDR_CONFIG)
 
 
+# --- macOS settings and the desktop services ------------------------------------
+
+# (domain, key, type, value): written only when the current value differs
+DEFAULTS = [
+    # SketchyBar takes the menu bar's place; the macOS one slides in at the top edge
+    ("NSGlobalDomain", "_HIHideMenuBar", "bool", "true"),
+    ("com.apple.dock", "autohide", "bool", "true"),
+    ("com.apple.dock", "autohide-delay", "float", "0"),
+    ("com.apple.dock", "autohide-time-modifier", "float", "0.15"),
+    # AeroSpace's recommendations: Mission Control groups windows by app, and
+    # one space spanning all displays (applies after logging out)
+    ("com.apple.dock", "expose-group-apps", "bool", "true"),
+    ("com.apple.spaces", "spans-displays", "bool", "true"),
+    # Ctrl+Cmd+drag moves a window from any point (Hyprland's Super+drag)
+    ("NSGlobalDomain", "NSWindowShouldDragOnGesture", "bool", "true"),
+    ("NSGlobalDomain", "NSAutomaticWindowAnimationsEnabled", "bool", "false"),
+    ("NSGlobalDomain", "KeyRepeat", "int", "2"),
+    ("NSGlobalDomain", "InitialKeyRepeat", "int", "15"),
+]
+
+
+def same(current: str, kind: str, value: str) -> bool:
+    if kind == "bool":
+        return current == ("1" if value == "true" else "0")
+    try:
+        return float(current) == float(value)
+    except ValueError:
+        return False
+
+
+def apply_defaults() -> None:
+    changed: set[str] = set()
+    for domain, key, kind, value in DEFAULTS:
+        r = subprocess.run(["defaults", "read", domain, key], capture_output=True, text=True)
+        if r.returncode == 0 and same(r.stdout.strip(), kind, value):
+            continue
+        act(f"defaults write {domain} {key} -{kind} {value}",
+            lambda: subprocess.run(["defaults", "write", domain, key, f"-{kind}", value], check=True))
+        changed.add(domain)
+    # the Dock and menu bar reread their settings when restarted
+    if changed:
+        act("restart the Dock and menu bar", lambda: subprocess.run(["killall", "Dock", "SystemUIServer"]))
+        print("install-mac: log out and back in once for every macOS setting to apply")
+
+
+def start_desktop() -> None:
+    for service in ("sketchybar", "borders"):
+        if have(service) and not running(service):
+            act(f"brew services start {service}",
+                lambda: subprocess.run(["brew", "services", "start", service]))
+    if Path("/Applications/AeroSpace.app").exists() and not running("AeroSpace"):
+        act("open AeroSpace", lambda: subprocess.run(["open", "-a", "AeroSpace"]))
+        print("install-mac: allow AeroSpace in System Settings > Privacy & Security > Accessibility")
+
+
 # --- main --------------------------------------------------------------------
 
 def main() -> None:
@@ -159,7 +222,10 @@ def main() -> None:
 
     clear_targets()
 
+    apply_defaults()
+
     if dry_run:
+        start_desktop()
         print("\nstow dry run (conflicts above would be cleared first):")
         for stow_dir, pkgs in ((COMMON, MAC_COMMON), (THEME, THEME_PACKAGES)):
             subprocess.run(["stow", "-n", "-v", "-d", str(stow_dir), "-t", str(HOME), *pkgs])
@@ -172,6 +238,7 @@ def main() -> None:
 
     write_herdr_config(THEME)
     kill("kitty", "USR1")  # reload kitty's config
+    start_desktop()  # after stowing: the services read the linked configs
     print("install-mac: done (open shells and nvim pick it up when restarted)")
 
 

@@ -1,0 +1,15 @@
+#!/bin/bash
+# JankyBorders: gruvbox window borders, as in the gruvbox Hyprland theme.lua
+# (border_size 3, rounding 0, green active / bg2 inactive). Mac only.
+# Started by `brew services start borders`; apply edits with
+# `brew services restart borders`.
+
+options=(
+    style=square
+    width=3.0
+    hidpi=on
+    active_color=0xffb8bb26
+    inactive_color=0xff504945
+)
+
+borders "${options[@]}"

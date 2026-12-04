@@ -79,7 +79,7 @@ pokeget                 = "the pokefetch card's sprites"
 herdr-bin               = "herdr, autostarted by .zshrc"
 jq                      = "Claude Code statusline"
 opencode                = "`vibe` alias"
-stow                    = "install.sh / `theme`"
+stow                    = "install-linux.py / `theme`"
 python                  = "`theme`, pokefetch"
 
 # Neovim
@@ -102,8 +102,17 @@ jre-openjdk          = "ltex"
 [ignore]
 nvidia-smi = "GPU widget, only on NVIDIA machines (nvidia-utils)"
 pbcopy     = "macOS clipboard, in the `glf` alias"
+# macOS only: common/install-mac.py (aerospace is also the name of a Mac-only package
+# its lists and install-linux.py's MAC_ONLY mention)
+aerospace  = "macOS tiling WM, [mac.cask]"
+brew       = "Homebrew, install-mac.py"
+cargo      = "install-mac.py's [mac.cargo] crates"
+defaults   = "macOS settings, install-mac.py"
+killall    = "restarts the Dock/menu bar, install-mac.py"
+open       = "macOS `open -a AeroSpace`, install-mac.py"
 
-# macOS: only the terminal packages (install-mac.py), installed with Homebrew.
+# macOS: the terminal packages and the AeroSpace/SketchyBar/JankyBorders desktop
+# (common/install-mac.py), installed with Homebrew. A tapped name (user/tap/name) taps first.
 # Not read by build.py.
 # [mac.brew]    formulae: name = "what uses it"
 # [mac.cask]    casks:    name = "what uses it"
@@ -114,6 +123,8 @@ pbcopy     = "macOS clipboard, in the `glf` alias"
 neovim          = "editor"
 starship        = "prompt"
 stow            = "install-mac.py"
+"FelixKratz/formulae/sketchybar" = "the bar (common/sketchybar)"
+"FelixKratz/formulae/borders"    = "window borders (common/borders)"
 fzf             = "fuzzy finder, fzf-tab"
 eza             = "`ls` alias"
 bat             = "previews, `cbat`"
@@ -129,7 +140,8 @@ openjdk         = "ltex-ls-plus"
 
 [mac.cask]
 kitty                   = "terminal"
-font-meslo-lg-nerd-font = "terminal font (gruvbox)"
+font-meslo-lg-nerd-font = "terminal and SketchyBar font (gruvbox)"
+"nikitabobko/tap/aerospace" = "tiling window manager (common/aerospace)"
 
 [mac.git]
 ".oh-my-zsh"                                         = "https://github.com/ohmyzsh/ohmyzsh"

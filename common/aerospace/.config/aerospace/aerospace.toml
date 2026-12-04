@@ -1,0 +1,129 @@
+# AeroSpace: the macOS stand-in for Hyprland (common/hypr/.config/hypr/hyprland.lua).
+# Same binds with Option (alt) in place of Super. Option sits where Super does
+# on a PC keyboard, and unlike Cmd it doesn't shadow Save/Find/New tab/tabs.
+# Arrow-key variants are left out: Option+arrows is word navigation on macOS.
+# Mac only: common/install-mac.py stows it, common/install-linux.py skips it.
+# Reload after editing: alt-shift-r. Docs: https://nikitabobko.github.io/AeroSpace/guide
+
+config-version = 2
+
+start-at-login = true
+
+# The closest AeroSpace gets to dwindle: nested containers alternate direction
+# and single-child containers are flattened away.
+enable-normalization-flatten-containers = true
+enable-normalization-opposite-orientation-for-nested-containers = true
+default-root-container-layout = 'tiles'
+default-root-container-orientation = 'auto'
+
+accordion-padding = 30
+
+# the mouse follows focus across monitors
+on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
+
+# SketchyBar's workspace row updates on this event instead of polling
+exec-on-workspace-change = ['/bin/bash', '-c',
+    'sketchybar --trigger aerospace_workspace_change FOCUSED=$AEROSPACE_FOCUSED_WORKSPACE',
+]
+
+# gaps_in / gaps_out = 10 as in the gruvbox theme.lua; the top leaves room for
+# SketchyBar (36px, sketchybarrc)
+[gaps]
+inner.horizontal = 10
+inner.vertical   = 10
+outer.left       = 10
+outer.bottom     = 10
+outer.top        = 46
+outer.right      = 10
+
+[mode.main.binding]
+# terminal, close (Super+Return / Super+Q). Closing leaves the app running;
+# Cmd+Q still quits the whole app.
+alt-enter = 'exec-and-forget open -na kitty'
+alt-q     = 'close'
+
+# focus (Super+h/j/k/l)
+alt-h = 'focus left'
+alt-j = 'focus down'
+alt-k = 'focus up'
+alt-l = 'focus right'
+
+# move window (Super+Shift+h/j/k/l)
+alt-shift-h = 'move left'
+alt-shift-j = 'move down'
+alt-shift-k = 'move up'
+alt-shift-l = 'move right'
+
+# fullscreen, floating (Super+F / Super+Shift+F)
+alt-f       = 'fullscreen'
+alt-shift-f = 'layout floating tiling'
+
+# groups ~ accordion, AeroSpace's tabbed/stacked layout (Super+W / Super+S)
+alt-w = 'layout accordion tiles'
+alt-s = 'layout accordion tiles'
+
+# workspaces: plain = switch, Shift = move + follow, Ctrl = same
+alt-1 = 'workspace 1'
+alt-2 = 'workspace 2'
+alt-3 = 'workspace 3'
+alt-4 = 'workspace 4'
+alt-5 = 'workspace 5'
+alt-6 = 'workspace 6'
+alt-7 = 'workspace 7'
+alt-8 = 'workspace 8'
+alt-9 = 'workspace 9'
+alt-0 = 'workspace 10'
+
+alt-shift-1 = 'move-node-to-workspace --focus-follows-window 1'
+alt-shift-2 = 'move-node-to-workspace --focus-follows-window 2'
+alt-shift-3 = 'move-node-to-workspace --focus-follows-window 3'
+alt-shift-4 = 'move-node-to-workspace --focus-follows-window 4'
+alt-shift-5 = 'move-node-to-workspace --focus-follows-window 5'
+alt-shift-6 = 'move-node-to-workspace --focus-follows-window 6'
+alt-shift-7 = 'move-node-to-workspace --focus-follows-window 7'
+alt-shift-8 = 'move-node-to-workspace --focus-follows-window 8'
+alt-shift-9 = 'move-node-to-workspace --focus-follows-window 9'
+alt-shift-0 = 'move-node-to-workspace --focus-follows-window 10'
+
+alt-ctrl-1 = 'move-node-to-workspace --focus-follows-window 1'
+alt-ctrl-2 = 'move-node-to-workspace --focus-follows-window 2'
+alt-ctrl-3 = 'move-node-to-workspace --focus-follows-window 3'
+alt-ctrl-4 = 'move-node-to-workspace --focus-follows-window 4'
+alt-ctrl-5 = 'move-node-to-workspace --focus-follows-window 5'
+alt-ctrl-6 = 'move-node-to-workspace --focus-follows-window 6'
+alt-ctrl-7 = 'move-node-to-workspace --focus-follows-window 7'
+alt-ctrl-8 = 'move-node-to-workspace --focus-follows-window 8'
+alt-ctrl-9 = 'move-node-to-workspace --focus-follows-window 9'
+alt-ctrl-0 = 'move-node-to-workspace --focus-follows-window 10'
+
+# resize mode (Super+Shift+S, then h/j/k/l; Enter or Esc leaves it)
+alt-shift-s = 'mode resize'
+
+# reload this file (Hyprland reloads on save; AeroSpace doesn't)
+alt-shift-r = 'reload-config'
+
+# Left to macOS: launcher (Cmd+Space), lock (Ctrl+Cmd+Q), log out (Shift+Cmd+Q),
+# screenshots (Cmd+Shift+3/4/5), volume/brightness keys, and dragging a window
+# by any point (Ctrl+Cmd+drag, turned on by install-mac.py).
+
+[mode.resize.binding]
+h      = 'resize width -50'
+j      = 'resize height +50'
+k      = 'resize height -50'
+l      = 'resize width +50'
+enter  = 'mode main'
+esc    = 'mode main'
+
+# windows that shouldn't tile
+[[on-window-detected]]
+if.app-id = 'com.apple.systempreferences'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.apple.calculator'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.apple.finder'
+if.window-title-regex-substring = ' Info$'
+run = 'layout floating'

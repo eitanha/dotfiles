@@ -10,6 +10,7 @@ themes/<name>/     one theme
   <wallpaper>      its default wallpaper, linked into ~/Pictures/Wallpapers (set_wallpaper)
   <app>/           stow packages owned by the theme (quickshell, wofi, gtk, kitty look, hypr look, ...)
   _sddm/           its login screen: an SDDM theme (see below), not stowed
+common/install-*.py  the per-OS installers ./install.sh runs (plain files, not stow packages)
 lib/dotfiles.py    helpers for theme.py files (StowTheme base class, stow, spawn, kill, reloads)
 legacy/            old X11 setup (i3, polybar, picom), not stowed
 ```
@@ -17,7 +18,7 @@ legacy/            old X11 setup (i3, polybar, picom), not stowed
 ## Install / switch
 
 ```sh
-./install.sh [theme]     # stow all of common/, then activate a theme (default: gruvbox)
+./install.sh [theme]     # stow common/ (minus the Mac-only desktop), then activate a theme (default: gruvbox)
 theme list               # * marks the active theme
 theme set <name>         # old theme's uninstall(), then the new theme's install()
 ```
@@ -28,9 +29,22 @@ if `install()` raises.
 
 ## macOS
 
-On a Mac, `./install.sh` runs `install-mac.py` instead: only the terminal setup,
-always in gruvbox (nvim, kitty, zsh, Claude Code, herdr, fastfetch, bat). It doesn't
-stow Hyprland, quickshell, GTK or SDDM, and doesn't set up the `theme` switcher.
+On a Mac, `./install.sh` runs `common/install-mac.py` instead (Linux runs
+`common/install-linux.py`). Always gruvbox: the terminal setup (nvim, kitty, zsh,
+Claude Code, herdr, fastfetch, bat) and a Hyprland-style desktop:
+
+- **AeroSpace** (`common/aerospace`): tiling with the Hyprland binds, Option in place
+  of Super (alt-hjkl focus, alt-shift-hjkl move, alt-1..0 workspaces, alt-enter
+  kitty, alt-q close, alt-shift-s resize mode, alt-shift-r reload).
+- **SketchyBar** (`common/sketchybar`): the Quickshell bar's layout, event-driven.
+- **JankyBorders** (`common/borders`): green focused / gray unfocused borders.
+- macOS settings (`DEFAULTS` in install-mac.py): auto-hide the menu bar and Dock,
+  Ctrl+Cmd+drag to move windows, fast key repeat.
+
+These three packages are Mac only: install-linux.py skips them. It doesn't stow
+Hyprland, quickshell, GTK or SDDM, and doesn't set up the `theme` switcher. On the
+first run, allow AeroSpace under Privacy & Security > Accessibility, and log out
+once.
 
 ```sh
 ./install.sh             # brew/git/cargo installs from deps.toml's [mac.*], then stow

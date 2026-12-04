@@ -22,7 +22,7 @@ or a library a build needs. A change that drops the last use of a package remove
   packages run (`go`, `nodejs`, a JDK) still need a `[packages.<group>]` line.
 - A command that's optional or macOS-only goes in `[ignore]`.
 - A package that exists nowhere gets a PKGBUILD in `airgap/pkgbuilds/<name>/` and a `deps.toml` line.
-- A dependency of a package the Mac installs (`MAC_COMMON` in `install-mac.py`) also goes in
+- A dependency of a package the Mac installs (`MAC_COMMON` in `common/install-mac.py`) also goes in
   `[mac.brew]`, `[mac.cask]`, `[mac.git]`, `[mac.cargo]` or `[mac.manual]`.
 - nvim plugins need no entry: the nvim bundle is built from `lazy-lock.json`.
 
