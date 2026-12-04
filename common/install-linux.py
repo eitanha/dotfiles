@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """common/install-linux.py: the Linux install, run by ./install.sh.
 
-Stows every common/ package except the Mac-only ones, then activates a theme.
+Stows every common/ package, then activates a theme.
 
   ./install.sh [theme]     (default: gruvbox)
 """
@@ -15,8 +15,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from dotfiles import COMMON, HOME, WALLPAPERS, have, package_dirs, stow  # noqa: E402
 
-# the macOS desktop (common/install-mac.py stows these)
-MAC_ONLY = ["aerospace", "borders", "sketchybar"]
 THEME_CMD = COMMON / "bin/.local/bin/theme"
 
 
@@ -35,7 +33,7 @@ def main() -> None:
     for d in (WALLPAPERS, HOME / ".config", HOME / ".local/bin", HOME / ".local/share", HOME / ".local/state"):
         d.mkdir(parents=True, exist_ok=True)
 
-    pkgs = [p for p in package_dirs(COMMON) if p not in MAC_ONLY]
+    pkgs = package_dirs(COMMON)
     stow(COMMON, pkgs)
     print(f"stowed common: {' '.join(pkgs)}")
 
