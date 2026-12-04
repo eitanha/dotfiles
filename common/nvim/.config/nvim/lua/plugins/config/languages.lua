@@ -43,6 +43,13 @@ return {
 			plugin = "leoluz/nvim-dap-go",
 			setup = function()
 				require("dap-go").setup()
+				-- Attach to a Delve that is already running (`dlv --headless`, e.g. started by
+				-- a launch.json preLaunchTask). dap-go's "go" adapter always starts a Delve of
+				-- its own, which clashes with the one already on the port. Named "delve" so
+				-- nvim-dap-view treats its sessions as Go (it knows only "go" and "delve").
+				require("dap").adapters.delve = function(callback, config)
+					callback({ type = "server", host = config.host or "127.0.0.1", port = config.port })
+				end
 			end,
 			keys = {
 				{

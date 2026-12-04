@@ -1,9 +1,7 @@
 vim.diagnostic.config({
 	severity_sort = true,
-	virtual_text = {
-		current_line = true,
-		source = "if_many",
-	},
+	-- No inline error text: the underline marks the spot, K shows the message.
+	virtual_text = false,
 	jump = {
 		float = true,
 	},
@@ -29,7 +27,15 @@ vim.api.nvim_create_autocmd("LspAttach", {
 			vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true, nowait = true, desc = desc })
 		end
 
-		-- Neovim already provides K, gO and CTRL-S.
+		-- On a diagnostic, K shows its message; anywhere else it shows LSP hover.
+		-- Neovim already provides gO and CTRL-S.
+		map("n", "K", function()
+			-- pcall: open_float errors on a buffer that has never had diagnostics.
+			local ok, _, win = pcall(vim.diagnostic.open_float, { scope = "cursor" })
+			if not (ok and win) then
+				vim.lsp.buf.hover()
+			end
+		end, "Diagnostic under cursor, else LSP hover")
 		map("n", "gd", vim.lsp.buf.definition, "LSP definition")
 		map("n", "gD", vim.lsp.buf.declaration, "LSP declaration")
 		map("n", "go", vim.lsp.buf.type_definition, "LSP type definition")

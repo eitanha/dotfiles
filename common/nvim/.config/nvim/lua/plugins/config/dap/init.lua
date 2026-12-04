@@ -31,3 +31,7 @@ require("mason-nvim-dap").setup({
 		end,
 	},
 })
+
+-- Run a launch.json's preLaunchTask before the session and postDebugTask after it,
+-- from .vscode/tasks.json. Loads overseer.
+require("overseer").enable_dap()

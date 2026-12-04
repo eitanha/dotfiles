@@ -44,6 +44,10 @@ end, "Toggle line wrapping")
 
 map("v", "J", ":m '>+1<CR>gv=gv", "Move selection down")
 map("v", "K", ":m '<-2<CR>gv=gv", "Move selection up")
+-- Search only inside the selection (\%V matches within the last visual area), so V then /
+-- jumps around the current line. Not silent: the prompt has to show what's typed.
+vim.keymap.set("x", "/", "<Esc>/\\%V", { desc = "Search forward inside selection" })
+vim.keymap.set("x", "?", "<Esc>?\\%V", { desc = "Search backward inside selection" })
 map("n", "J", "mzJ`z", "Join lines without moving the cursor")
 map("n", "<C-d>", "<C-d>zz", "Scroll down and center")
 map("n", "<C-u>", "<C-u>zz", "Scroll up and center")

@@ -8,9 +8,13 @@ end
 
 return {
 	{ "<leader>dc", dap("continue"), desc = "Debug: Continue or start" },
-	{ "<leader>dsn", dap("step_over"), desc = "Debug: Step over (next line)" },
-	{ "<leader>dsi", dap("step_into"), desc = "Debug: Step into" },
-	{ "<leader>dso", dap("step_out"), desc = "Debug: Step out" },
+	{
+		"<leader>ds",
+		function()
+			require("plugins.config.dap.step").enter()
+		end,
+		desc = "Debug: Step mode (n over, i into, o out, <Esc> leave)",
+	},
 	{ "<leader>dq", dap("terminate"), desc = "Debug: Terminate session" },
 	{ "<leader>db", dap("toggle_breakpoint"), desc = "Debug: Toggle breakpoint" },
 	{

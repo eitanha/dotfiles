@@ -38,7 +38,7 @@ Neovim's default `gr*` LSP mappings are removed so `gr` fires immediately.
 | `gr` / `<leader>lr` | References (Telescope) |
 | `gi` / `<leader>li` | Implementations (Telescope) |
 | `gd` / `gD` / `go` | Definition / declaration / type definition |
-| `K` / `gs` | Hover / signature help |
+| `K` / `gs` | Error under cursor (else hover) / signature help |
 | `<leader>rn` / `<leader>ca` | Rename / code action |
 | `<leader>cd`, `[d` / `]d` | Line diagnostics, previous / next diagnostic |
 | `gO`, `<leader>ls` / `<leader>lS` | Document / workspace symbols |
@@ -92,6 +92,21 @@ Build the program with debug information before starting C/C++ debugging.
 session. It supports a useful subset of VS Code's format; launch configurations
 still need an adapter `type` registered by this config (`python`, `go`, or
 `codelldb`).
+
+A configuration's `preLaunchTask` and `postDebugTask` run through overseer.nvim,
+which reads the project's `.vscode/tasks.json`: the session starts once the
+pre-launch task succeeds (a background task, once its problem matcher reports
+it ready), and doesn't start if it fails. `compounds` aren't supported.
+
+## Tasks
+
+overseer.nvim runs `.vscode/tasks.json` tasks, plus the tasks it detects (make,
+npm scripts, and others).
+
+| Key | Action |
+| --- | --- |
+| `<leader>tr` | Run a task |
+| `<leader>tt` | Toggle the task list |
 
 ## Maintenance
 
