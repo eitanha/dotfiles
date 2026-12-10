@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
 # Claude Code statusline styled like lualine. Colors come from the active
 # theme's ~/.claude/statusline-colors.sh (themes/<name>/claude).
-# Layout:  A model | B git | C directory ............ cost | context%
+# Layout:  A model | B git | C directory ............ cost | [tokens context%]
 # Claude Code sends session JSON on stdin; see https://code.claude.com/docs/en/statusline
 
 E=$'\e'
 BRANCH=$'\xee\x82\xa0'  #  (U+E0A0 as UTF-8: macOS's bash 3.2 has no \u escapes)
 
-IFS=$'\x1f' read -r model cwd ctx cost < <(
+IFS=$'\x1f' read -r model cwd ctx cost tokens < <(
   jq -r '[
     .model.display_name // "Claude",
     .workspace.current_dir // .cwd // "",
     (.context_window.used_percentage // "" | tostring),
-    (.cost.total_cost_usd // 0 | tostring)
+    (.cost.total_cost_usd // 0 | tostring),
+    # tokens in the conversation now: input of the last request, cached or not
+    (.context_window.current_usage
+      | if . == null then "--"
+        else ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0))
+          | if . >= 1000000 then "\((. / 100000 | floor) / 10)M"
+            elif . >= 1000 then "\((. / 100 | floor) / 10)k"
+            else tostring end
+        end)
   ] | join("\u001f")'
 )
 
@@ -62,18 +70,18 @@ if branch=$(git -C "$cwd" --no-optional-locks branch --show-current 2>/dev/null)
 fi
 
 # --- Render ----------------------------------------------------------------------
-# Segments are "bg|fg|bold|text". Model, cost and context are never cut; when the
+# Segments are "bg|fg|bold|text". Model, cost and context (with tokens) are never cut; when the
 # line is too wide the directory is shortened (keeping its tail) or dropped first,
 # then the git segment.
 cols=${COLUMNS:-0}
 (( cols > 0 )) || cols=$(stty size </dev/tty 2>/dev/null | cut -d' ' -f2)
 (( cols > 0 )) || cols=0
 
-right_segs=("$SL_SEG_BG|$SL_SEG_FG|0|$cost" "$Z|$SL_ACCENT_FG|1|$ctx")
-Rw=0; for seg in "${right_segs[@]}"; do t=${seg##*|}; (( Rw += ${#t} + 3 )); done
+right_segs=("$SL_SEG_BG|$SL_SEG_FG|0|$cost" "$Z|$SL_ACCENT_FG|1|$tokens $ctx")
+Rw=0; for seg in "${right_segs[@]}"; do t=${seg#*|*|*|}; (( Rw += ${#t} + 3 )); done
 
 if (( cols > 0 )); then
-  # room left for git + directory once model, cost, context and a 1-char gap fit
+  # room left for git + directory once model, cost, tokens + context and a 1-char gap fit
   avail=$(( cols - 4 - (${#model} + 3) - Rw - 1 ))
   git_w=0; [[ -n $git_text ]] && git_w=$(( ${#git_text} + 3 ))
   dir_room=$(( avail - git_w - 2 ))  # " dir "

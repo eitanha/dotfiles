@@ -4,6 +4,9 @@
     "type": "command",
     "command": "~/.claude/statusline.sh"
   },
+  "enabledPlugins": {
+    "gopls-lsp@claude-plugins-official": true
+  },
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "medium",
@@ -11,8 +14,5 @@
     }
   },
   "theme": "dark-ansi",
-  "remoteControlAtStartup": false,
-  "enabledPlugins": {
-    "gopls-lsp@claude-plugins-official": true
-  }
+  "remoteControlAtStartup": false
 }
